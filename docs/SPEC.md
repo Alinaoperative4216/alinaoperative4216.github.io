@@ -1,11 +1,11 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.1, Build 1 (project start), December 23, 2026.
+Status: concept v0.2, Build 2 (drawing tools), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface, set its metrics and spacing,
 preview it in real words, and export a font you can install or use in the
-Craft apps.
+Craft apps. The `.ttf` export steps are in [TTF-PLAN.md](TTF-PLAN.md).
 
 ## 1. What it is
 
@@ -34,11 +34,11 @@ From the **PressCraft** base (`xoxide101/presscraft`):
   Craft Hub, screenshots in `docs/`.
 - Classic scripts and one test file run with Node.
 
-From **ABDCraft**: **not yet available.** Build 1 was made without ABDCraft:
-it is not in the Craft workspace and not on GitHub under `xoxide101`. Its
-base, files and patterns are still to be read. When it is here, FontCraft
-should take its shared parts (canvas engine, chrome, anything it does better
-than PressCraft) and this section must say what was taken.
+From **ABDCraft**: **not confirmed yet.** No public ABDCraft was found: none in
+the Craft workspace, no `abdcraft` repo on GitHub (the user `abdcraft` has 0
+repos), nothing under `xoxide101`. The user has been asked where it lives.
+When it is here, read its base and note which shared parts (canvas engine,
+chrome, anything it does better than PressCraft) FontCraft should take.
 
 From **Syncraft**: only the repo and docs pattern. Repo root = app folder =
 live site; `build.json`, `VERSION`, `?v=` marks; `docs/` with SPEC, HANDOFF
@@ -88,23 +88,30 @@ opens in a later build without loss.
 
 ## 5. Tools
 
-1. **Select / move:** pick nodes or whole contours, drag, nudge with arrows.
-2. **Pen:** click to add an on-curve node, drag for a curve (off-curve
-   control), click the first node to close the contour.
-3. **Shape:** rectangle, ellipse and line as starting outlines to edit.
-4. **Eraser:** remove contour or node.
-5. **Import a picture:** load a PNG/JPG/SVG drawing to trace over it (the
-   picture is a guide, never part of the font).
-6. **Metrics:** sliders that move the metric lines for the whole font;
-   per-glyph advance and side bearings.
-7. **Spacing:** a row of glyphs to set advances by eye; kerning pairs.
-8. **Undo / redo:** one step per action. Export never touches the project.
+Built in Build 2 (marked ✓); the rest come in later builds.
+
+1. ✓ **Select / move:** click a point and drag it; Delete removes it.
+2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
+   after that point; click the first point (or Enter) closes the contour;
+   Esc drops the shape being drawn.
+3. ✓ **Shape:** rectangle and ellipse, dragged on the canvas.
+4. ✓ **Eraser:** click a point to remove it, or click inside a shape to
+   remove the whole contour.
+5. **Import a picture** (later): load a PNG/JPG/SVG drawing to trace over it
+   (the picture is a guide, never part of the font).
+6. **Metrics:** advance width and family edit now; sliders that move the
+   metric lines for the whole font come later.
+7. **Spacing** (Build 4): a row of glyphs to set advances by eye; kerning
+   pairs.
+8. ✓ **Undo / redo:** one step per action (120 steps). Export never touches
+   the project.
 
 ## 6. Export
 
 - **`.ttf` (Build 3):** TrueType file written in the page. Tables: `head`,
   `hhea`, `maxp`, `OS/2`, `hmtx`, `cmap` (format 4), `loca`, `glyf`, `name`,
-  `post`. Quadratic contours map straight from the model.
+  `post`. Quadratic contours map straight from the model. The byte-level
+  plan is in [TTF-PLAN.md](TTF-PLAN.md).
 - **Check:** load the bytes with the browser's `FontFace` API and draw sample
   text on a canvas. A font that cannot render is not done.
 - **`.woff` (Build 4):** the same tables in a WOFF 1 container; zlib
@@ -128,9 +135,9 @@ opens in a later build without loss.
 
 | Build | What it adds | Done when |
 | --- | --- | --- |
-| **1** (this build) | Repo, docs, plan, font model, studio shell | Live site shows Build 1; 15 tests pass |
-| 2 | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
-| 3 | `.ttf` export and font check | An exported font loads with `FontFace` and draws A–Z, a–z, 0–9 in the browser |
+| **1** | Repo, docs, plan, font model, studio shell | Live site shows Build 1; 15 tests pass |
+| **2** (this build) | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
+| 3 | `.ttf` export and font check ([TTF-PLAN.md](TTF-PLAN.md)) | An exported font loads with `FontFace` and draws A–Z, a–z, 0–9 in the browser |
 | 4 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
 | 5 | Preview specimen; import an existing `.ttf`/`.woff` to edit | Import → change → export round-trip |
 | 6 | Start screen and starter sets; shortcuts; `AGENTS.md` | A new user can make a first font without help |
@@ -147,3 +154,5 @@ opens in a later build without loss.
    the studio (it cannot push offline), or a zip download the user uploads.
 6. **Images to trace:** embed the picture in the project file, or keep it
    only for the session?
+7. **Contour direction:** the export plan keeps the drawn direction and adds a
+   Reverse outline button; is auto-fixing single contours acceptable?

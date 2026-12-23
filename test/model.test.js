@@ -183,6 +183,74 @@ test('serializeFont and parseFont round-trip the project', () => {
   assert.deepEqual(back.kerning, [{ left: 'A', right: 'V', value: -30 }]);
 });
 
+test('rectangleContour normalizes the box and runs clockwise', () => {
+  const contour = Model.rectangleContour(400, 600, 100, 0);
+  assert.equal(contour.length, 4);
+  assert.ok(contour.every((n) => n.on === true));
+  // Clockwise in font units (y up): bottom-left, top-left, top-right, bottom-right.
+  assert.deepEqual(contour, [
+    { x: 100, y: 0, on: true },
+    { x: 100, y: 600, on: true },
+    { x: 400, y: 600, on: true },
+    { x: 400, y: 0, on: true }
+  ]);
+  assert.deepEqual(Model.glyphBounds({ contours: [contour] }), { xMin: 100, yMin: 0, xMax: 400, yMax: 600 });
+});
+
+test('ellipseContour has four on-curve points and four controls, clockwise', () => {
+  const contour = Model.ellipseContour(300, 350, 250, 350);
+  assert.equal(contour.length, 8);
+  assert.deepEqual(contour.map((n) => n.on), [true, false, true, false, true, false, true, false]);
+  // Top, right, bottom, left on-curve points.
+  assert.deepEqual(contour.filter((n) => n.on), [
+    { x: 300, y: 700, on: true },
+    { x: 550, y: 350, on: true },
+    { x: 300, y: 0, on: true },
+    { x: 50, y: 350, on: true }
+  ]);
+  assert.deepEqual(Model.glyphBounds({ contours: [contour] }), { xMin: 50, yMin: 0, xMax: 550, yMax: 700 });
+  // A zero or negative radius still gives a visible shape.
+  const tiny = Model.ellipseContour(0, 0, 0, -5);
+  assert.equal(tiny.length, 8);
+  assert.ok(Model.glyphBounds({ contours: [tiny] }).xMax >= 1);
+});
+
+test('shape contours clamp to the coordinate limit', () => {
+  const rect = Model.rectangleContour(-99999, -99999, 99999, 99999);
+  for (const node of rect) {
+    assert.equal(Math.abs(node.x), Model.LIMITS.coordinate);
+    assert.equal(Math.abs(node.y), Model.LIMITS.coordinate);
+  }
+  const ellipse = Model.ellipseContour(0, 0, 99999, 99999);
+  for (const node of ellipse) {
+    assert.ok(Math.abs(node.x) <= Model.LIMITS.coordinate);
+    assert.ok(Math.abs(node.y) <= Model.LIMITS.coordinate);
+  }
+});
+
+test('drawn shapes survive cleanFont, serializeFont and parseFont', () => {
+  const font = Model.createFont();
+  const glyph = Model.glyphFor(font, 65);
+  glyph.contours.push(Model.rectangleContour(60, 0, 540, 700));
+  glyph.contours.push(Model.ellipseContour(300, 300, 80, 120));
+  const back = Model.parseFont(Model.serializeFont(font));
+  const again = Model.glyphFor(back, 65);
+  assert.equal(again.contours.length, 2);
+  assert.deepEqual(again.contours[0], glyph.contours[0]);
+  assert.deepEqual(again.contours[1], glyph.contours[1]);
+  assert.equal(again.contours[1].filter((n) => n.on === false).length, 4);
+});
+
+test('cleanFont drops empty contours and keeps the drawn contours in order', () => {
+  const font = Model.createFont();
+  const glyph = Model.glyphFor(font, 65);
+  glyph.contours.push([], Model.rectangleContour(10, 0, 100, 100), [], Model.rectangleContour(200, 0, 300, 100));
+  const clean = Model.cleanFont(font);
+  const again = Model.glyphFor(clean, 65);
+  assert.equal(again.contours.length, 2);
+  assert.equal(Model.glyphBounds(again).xMax, 300);
+});
+
 test('parseFont returns null for broken or foreign text', () => {
   assert.equal(Model.parseFont('not json'), null);
   assert.equal(Model.parseFont('{}'), null);

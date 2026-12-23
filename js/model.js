@@ -132,6 +132,47 @@
     });
   }
 
+  /* A rectangle as one closed contour, clockwise in font units (TrueType
+   * outer contours run clockwise). The corners are snapped to ints and
+   * clamped to the coordinate limit. */
+  function rectangleContour(x0, y0, x1, y1) {
+    const lo = -LIMITS.coordinate;
+    const hi = LIMITS.coordinate;
+    const xa = clampInt(Math.min(x0, x1), lo, hi, 0);
+    const xb = clampInt(Math.max(x0, x1), lo, hi, 0);
+    const ya = clampInt(Math.min(y0, y1), lo, hi, 0);
+    const yb = clampInt(Math.max(y0, y1), lo, hi, 0);
+    return [
+      { x: xa, y: ya, on: true },
+      { x: xa, y: yb, on: true },
+      { x: xb, y: yb, on: true },
+      { x: xb, y: ya, on: true }
+    ];
+  }
+
+  /* An ellipse as one closed contour: four on-curve points (top, right,
+   * bottom, left) and four off-curve corner controls, clockwise. rx and ry
+   * are half-width and half-height. */
+  function ellipseContour(cx, cy, rx, ry) {
+    const lo = -LIMITS.coordinate;
+    const hi = LIMITS.coordinate;
+    const c = function (v) { return clampInt(v, lo, hi, 0); };
+    const x = c(cx);
+    const y = c(cy);
+    const a = Math.max(1, c(Math.abs(rx)));
+    const b = Math.max(1, c(Math.abs(ry)));
+    return [
+      { x: x, y: c(y + b), on: true },
+      { x: c(x + a), y: c(y + b), on: false },
+      { x: c(x + a), y: y, on: true },
+      { x: c(x + a), y: c(y - b), on: false },
+      { x: x, y: c(y - b), on: true },
+      { x: c(x - a), y: c(y - b), on: false },
+      { x: c(x - a), y: y, on: true },
+      { x: c(x - a), y: c(y + b), on: false }
+    ];
+  }
+
   function glyphBounds(glyph) {
     if (!glyph || !Array.isArray(glyph.contours)) return null;
     let xMin = Infinity;
@@ -310,6 +351,8 @@
     addGlyph: addGlyph,
     setAdvance: setAdvance,
     glyphList: glyphList,
+    rectangleContour: rectangleContour,
+    ellipseContour: ellipseContour,
     glyphBounds: glyphBounds,
     cleanFont: cleanFont,
     serializeFont: serializeFont,

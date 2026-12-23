@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 1).
+Last update: December 23, 2026 (Build 2).
 
 FontCraft keeps the font project in one plain object. This page lists what
 `js/model.js` exports, so the studio, the exporter, the tests and other tools
@@ -36,6 +36,8 @@ read the same shape.
 | `addGlyph(font, cp)` | glyph or `null` | Add a glyph once; returns the existing glyph if the font has it |
 | `setAdvance(font, cp, advance)` | number or `null` | Set the advance width; rounds and clamps to 0…4000 |
 | `glyphList(font)` | glyph[] | `.notdef` first, then by codepoint |
+| `rectangleContour(x0, y0, x1, y1)` | node[] | Closed rectangle contour, 4 on-curve nodes, clockwise (y up), corners clamped |
+| `ellipseContour(cx, cy, rx, ry)` | node[] | Closed ellipse contour: 4 on-curve points (top, right, bottom, left) + 4 off-curve corner controls, clockwise |
 | `glyphBounds(glyph)` | `{ xMin, yMin, xMax, yMax }` or `null` | Box around all contour nodes; `null` when there is no outline |
 | `cleanFont(raw)` | font or `null` | Check and clamp a project; `null` if it is not a FontCraft project |
 | `serializeFont(font)` | string | Clean, then write pretty JSON for `.fontcraft.json` |
@@ -63,19 +65,28 @@ read the same shape.
 
 A glyph: `{ name, cp, advance, contours }`. A contour is a closed list of
 nodes `{ x, y, on }` in font units. `on: true` is an on-curve point;
-`on: false` is a quadratic off-curve control point.
+`on: false` is a quadratic off-curve control point. TrueType outer contours
+run clockwise; the two shape helpers already make clockwise contours.
+
+## `js/app.js`
+
+The studio shell uses `window.FontCraftModel` and keeps its own state. There
+is no public bridge yet (`window.__FONTCRAFT__` is planned for a later build).
+The app uses the browser storage keys below.
+
+## Browser storage (Build 2)
+
+| Key | Holds |
+| --- | --- |
+| `fontcraft.project.v1` | The open project as `serializeFont` text; written 250 ms after a change and on hide/unload |
+| `fontcraft.ui.v1` | `{ picked, tool, shape }` — the picked character, the active tool, the shape kind |
+
+Every storage call is wrapped in try/catch: with storage off, the app works
+in memory.
 
 ## Planned modules (not built yet)
 
 | Module | Build | Exports (planned) |
 | --- | --- | --- |
-| `js/tables.js` | 3 | `buildTTF(font)` → `Uint8Array`; `buildHead`, `buildGlyf`, `buildCmap`, `buildHmtx` |
+| `js/ttf.js` | 3 | `buildTTF(font, options?)` → `Uint8Array`; table writers — see [TTF-PLAN.md](TTF-PLAN.md) |
 | `js/woff.js` | 4 | `buildWOFF(font)`, `buildWOFF2(font)` |
-| `js/store.js` | 2 | `loadProject()`, `saveProject(font)` (localStorage `fontcraft.project.v1`) |
-
-## Bridge (planned, Build 2)
-
-No bridge exists yet. Build 1 has no `window.__FONTCRAFT__`. When it comes it
-will follow the Syncraft pattern: `window.__FONTCRAFT__.getState()` returns the
-open project, and `dispatch(action)` makes the small changes the tests and
-other tools need.

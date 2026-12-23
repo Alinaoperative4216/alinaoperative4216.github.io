@@ -142,6 +142,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.active:hover:not(:disabled) { color: var(--accent-ink); }
+select.btn { padding: 4px 6px; }
 .btn:focus-visible, .tab:focus-visible, .glyph-cell:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -196,6 +199,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   gap: 4px;
 }
 .glyph-cell {
+  position: relative;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -213,6 +217,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+.glyph-cell.missing { opacity: 0.35; }
+.glyph-cell.has-outline::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.glyph-cell.picked.has-outline::after { background: var(--accent-ink); }
 
 /* desk and canvas */
 
