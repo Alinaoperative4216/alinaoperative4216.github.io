@@ -747,6 +747,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `a9921b4` | Build 9 commit recorded in the build history |
 | docs | `163d197` | Build 9 checks added to the build history |
 | 10 | `9f2bb53` | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
+| docs | `c29df0a` | Build 10 row and the Build 10 checks added to the build history |
 
 ## Docs index
 
