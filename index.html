@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FontCraft — font studio</title>
+<meta name="description" content="FontCraft is an offline font studio in the browser: draw letters, set spacing and export real .ttf and .woff2 fonts.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/fontcraft.css?v=1">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">A</span>
+      <div class="brand-text">
+        <h1>FontCraft</h1>
+        <p>Font studio</p>
+      </div>
+    </div>
+    <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
+    <div class="top-actions">
+      <button class="btn" type="button" disabled title="Undo comes in Build 2">↶ Undo</button>
+      <button class="btn" type="button" disabled title="Redo comes in Build 2">↷ Redo</button>
+      <button class="btn" type="button" disabled title="Save and open come in Build 2">Save</button>
+      <span class="pill" title="The project stays in this browser">Offline</span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"></span></span>
+    </div>
+  </header>
+
+  <nav class="ribbon" aria-label="Tools">
+    <div class="ribbon-group">
+      <span class="ribbon-label">Characters</span>
+      <button class="btn" type="button" disabled title="Add character comes in Build 2">+ Character</button>
+      <button class="btn" type="button" disabled title="Import a picture to trace comes in Build 2">Import picture…</button>
+    </div>
+    <div class="ribbon-group">
+      <span class="ribbon-label">Draw</span>
+      <button class="btn" type="button" disabled title="The pen tool comes in Build 2">Pen</button>
+      <button class="btn" type="button" disabled title="Nodes and shapes come in Build 2">Shape</button>
+      <button class="btn" type="button" disabled title="The eraser comes in Build 2">Erase</button>
+    </div>
+    <div class="ribbon-group">
+      <span class="ribbon-label">Metrics</span>
+      <button class="btn" type="button" disabled title="Metric editing comes in Build 2">Metrics…</button>
+      <button class="btn" type="button" disabled title="Spacing and kerning come in Build 4">Spacing…</button>
+    </div>
+    <div class="ribbon-group">
+      <span class="ribbon-label">Export</span>
+      <button class="btn" type="button" disabled title="TrueType export comes in Build 3">TTF</button>
+      <button class="btn" type="button" disabled title="WOFF2 export comes in Build 4">WOFF2</button>
+    </div>
+  </nav>
+
+  <main class="work">
+    <aside class="side left" id="left" aria-label="Characters">
+      <div class="tabs" role="tablist" aria-label="Library">
+        <button class="tab" role="tab" aria-selected="true" type="button">Characters</button>
+      </div>
+      <div class="tabbody" id="glyph-grid"></div>
+    </aside>
+
+    <section class="desk" id="desk" aria-label="Glyph canvas">
+      <div class="frame-wrap">
+        <div class="sheet-frame" id="frame">
+          <canvas id="glyph-canvas" aria-label="Glyph canvas with metric lines"></canvas>
+        </div>
+        <div class="cap" id="cap"></div>
+      </div>
+    </section>
+
+    <aside class="side right" id="props" aria-label="Inspector">
+      <h2>Inspector</h2>
+      <section class="insp-block">
+        <h3>Glyph</h3>
+        <label class="field"><span>Character</span><output id="insp-char">A</output></label>
+        <label class="field"><span>Codepoint</span><output id="insp-cp">U+0041</output></label>
+        <label class="field"><span>Glyph name</span><output id="insp-name">A</output></label>
+        <label class="field"><span>Advance width</span><input id="insp-advance" type="number" min="0" max="4000" step="10" value="600"></label>
+        <label class="field"><span>Side bearings</span><output id="insp-bearings">— (Build 2)</output></label>
+      </section>
+      <section class="insp-block">
+        <h3>Font</h3>
+        <label class="field"><span>Family</span><input id="insp-family" type="text" maxlength="64" value="Untitled font"></label>
+        <label class="field"><span>Style</span><output id="insp-style">Regular</output></label>
+        <label class="field"><span>Units per em</span><output id="insp-upm">1000</output></label>
+        <label class="field"><span>Ascender</span><output id="insp-asc">800</output></label>
+        <label class="field"><span>Cap height</span><output id="insp-cap">700</output></label>
+        <label class="field"><span>x-height</span><output id="insp-x">500</output></label>
+        <label class="field"><span>Descender</span><output id="insp-desc">−200</output></label>
+      </section>
+      <p class="hint">Build 1: the shell and the font model. Advance width and family edit now. Outlines and the other metrics come next. The plan is in <code>docs/SPEC.md</code>.</p>
+    </aside>
+  </main>
+
+  <footer class="statusbar" id="status">
+    <span id="status-left">Build 1 — project start. Drawing tools come next.</span>
+    <span class="status-mid">Your font stays in this browser.</span>
+    <span id="status-build">Build 1</span>
+  </footer>
+</div>
+<script src="js/model.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>

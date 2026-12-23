@@ -1,0 +1,149 @@
+# FontCraft — product spec and short plan
+
+Status: concept v0.1, Build 1 (project start), December 23, 2026.
+
+This is the short plan for an offline browser font studio. FontCraft is a font
+tool and a creation tool: you draw a typeface, set its metrics and spacing,
+preview it in real words, and export a font you can install or use in the
+Craft apps.
+
+## 1. What it is
+
+- **A creation tool.** Draw every glyph on a canvas, set its width, then
+  export a real font file (`.ttf`, `.woff2`).
+- **Offline.** No server, no account, no upload. The project stays in this
+  browser. Files leave only when you export or save them.
+- **For the Craft apps.** Fonts made here can go to `xoxide101/craft-fonts`,
+  so PressCraft, Syncraft and the other apps can use them.
+- **First goal:** one small, clean text and display face that installs and
+  renders in a browser, then in PressCraft.
+
+## 2. The base
+
+FontCraft does **not** grow from the Syncraft board. It is closer to
+**PressCraft** and **ABDCraft**: a studio with a canvas and creation tools.
+
+From the **PressCraft** base (`xoxide101/presscraft`):
+
+- Plain files, no build step. **Open `index.html` by double-click.** Works
+  offline from the folder, needs no server.
+- Studio layout: top bar, ribbon with tool groups, left library panel, centre
+  desk with a canvas, right inspector, status bar.
+- Light and dark themes from one set of colour tokens (`css/`), a `.json`
+  project file per project, autosave in the browser, `launcher.json` for the
+  Craft Hub, screenshots in `docs/`.
+- Classic scripts and one test file run with Node.
+
+From **ABDCraft**: **not yet available.** Build 1 was made without ABDCraft:
+it is not in the Craft workspace and not on GitHub under `xoxide101`. Its
+base, files and patterns are still to be read. When it is here, FontCraft
+should take its shared parts (canvas engine, chrome, anything it does better
+than PressCraft) and this section must say what was taken.
+
+From **Syncraft**: only the repo and docs pattern. Repo root = app folder =
+live site; `build.json`, `VERSION`, `?v=` marks; `docs/` with SPEC, HANDOFF
+and API-MAP; tests with `npm test` (`node --test`).
+
+## 3. What a font project holds
+
+One project is one font. The model lives in `js/model.js`.
+
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `family`, `style` | Name shown in font menus | `Untitled font`, `Regular` |
+| `unitsPerEm` | Design units in one em | `1000` |
+| `ascender`, `capHeight`, `xHeight`, `descender` | The metric lines | `800`, `700`, `500`, `−200` |
+| `glyphs` | One entry per glyph, keyed by glyph name | `notdef` + A–Z, a–z, 0–9, punctuation |
+| `kerning` | Pairs `{ left, right, value }` between glyph names | none |
+
+A glyph is `{ name, cp, advance, contours }`:
+
+- `name`: glyph name (`A`, `zero`, `period`, `space`, `uni20AC`).
+- `cp`: Unicode codepoint, or `null` for `.notdef`.
+- `advance`: the glyph's width in font units (space 300, others 600 at start).
+- `contours`: closed outlines. Each contour is a list of nodes
+  `{ x, y, on }`; `on` is an on-curve point or a quadratic off-curve control
+  point (the TrueType shape). All contours are closed.
+
+The project file is `.fontcraft.json` (readable JSON). A project saved here
+opens in a later build without loss.
+
+## 4. The studio
+
+- **Top bar:** logo, project name, undo/redo, Save, Offline pill, build badge.
+- **Ribbon:** Characters (add, import picture), Draw (select, pen, shape,
+  eraser), Metrics (metric lines, spacing), Export (TTF, WOFF2).
+- **Left panel — Characters:** rows for A–Z, a–z, 0–9 and punctuation. A
+  glyph without a real outline can show a mark. Click to pick a character.
+- **Desk — glyph canvas:** paper cell with guides for ascender, cap height,
+  x-height, baseline and descender; the start line at 0; the advance width
+  line; a faint cue of the picked character. Zoom and pan; on-canvas readouts
+  of advance and side bearings.
+- **Right panel — Inspector:** the picked glyph (character, codepoint, name,
+  advance, left and right side bearings, bounds) and the font (family, style,
+  units per em, ascender, cap height, x-height, descender).
+- **Start screen:** blank font, or start from a starter set (later).
+- **Preview:** type sample words in the font being drawn, at several sizes,
+  on light and dark paper.
+
+## 5. Tools
+
+1. **Select / move:** pick nodes or whole contours, drag, nudge with arrows.
+2. **Pen:** click to add an on-curve node, drag for a curve (off-curve
+   control), click the first node to close the contour.
+3. **Shape:** rectangle, ellipse and line as starting outlines to edit.
+4. **Eraser:** remove contour or node.
+5. **Import a picture:** load a PNG/JPG/SVG drawing to trace over it (the
+   picture is a guide, never part of the font).
+6. **Metrics:** sliders that move the metric lines for the whole font;
+   per-glyph advance and side bearings.
+7. **Spacing:** a row of glyphs to set advances by eye; kerning pairs.
+8. **Undo / redo:** one step per action. Export never touches the project.
+
+## 6. Export
+
+- **`.ttf` (Build 3):** TrueType file written in the page. Tables: `head`,
+  `hhea`, `maxp`, `OS/2`, `hmtx`, `cmap` (format 4), `loca`, `glyf`, `name`,
+  `post`. Quadratic contours map straight from the model.
+- **Check:** load the bytes with the browser's `FontFace` API and draw sample
+  text on a canvas. A font that cannot render is not done.
+- **`.woff` (Build 4):** the same tables in a WOFF 1 container; zlib
+  compression is built into the browser (`CompressionStream('deflate')`).
+- **`.woff2` (Build 4):** WOFF2 container; it needs Brotli compression. Plan:
+  vendor a small Brotli encoder, or write WOFF2 only where Brotli is
+  available. Decide in Build 4; until then WOFF covers every browser.
+- **Font package for the Craft apps:** a folder with `.ttf` + `.woff2` and a
+  small `fonts.css` (`@font-face` lines), ready for `xoxide101/craft-fonts`.
+
+## 7. Rules
+
+- No glyph, contour or value changes without the user's action.
+- One action = one undo step.
+- Export and save never change the project.
+- The project stays in this browser unless the user exports or saves it.
+- `index.html` must keep working offline by double-click.
+- Keep `build.json`, `VERSION` and the `?v=` marks in step.
+
+## 8. Build plan (short)
+
+| Build | What it adds | Done when |
+| --- | --- | --- |
+| **1** (this build) | Repo, docs, plan, font model, studio shell | Live site shows Build 1; 15 tests pass |
+| 2 | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
+| 3 | `.ttf` export and font check | An exported font loads with `FontFace` and draws A–Z, a–z, 0–9 in the browser |
+| 4 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
+| 5 | Preview specimen; import an existing `.ttf`/`.woff` to edit | Import → change → export round-trip |
+| 6 | Start screen and starter sets; shortcuts; `AGENTS.md` | A new user can make a first font without help |
+
+## 9. Open questions
+
+1. **ABDCraft:** where is its base, and which parts should FontCraft share?
+2. **Outlines:** first export is TrueType (quadratic). Add cubic curves and
+   `.otf` (CFF) only if a later build needs them.
+3. **WOFF2:** which Brotli encoder to vendor, and its licence and size?
+4. **Font library:** should FontCraft also preview and manage existing fonts,
+   or only create new ones? Plan: create first.
+5. **Craft apps:** how a finished font reaches `craft-fonts` — a commit from
+   the studio (it cannot push offline), or a zip download the user uploads.
+6. **Images to trace:** embed the picture in the project file, or keep it
+   only for the session?

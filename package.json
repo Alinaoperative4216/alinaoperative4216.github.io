@@ -1,0 +1,7 @@
+{
+  "name": "fontcraft",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

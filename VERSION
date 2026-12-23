@@ -1,0 +1,1 @@
+Build 1 starts FontCraft: the repo, the docs, the short plan, the font-project model (`js/model.js`) and the studio shell. The shell follows the PressCraft base: top bar, ribbon, character grid, canvas desk with metric lines, inspector and status bar. It opens offline from `index.html`. Advance width and family edit now; drawing tools and export come next. Tests: 15.

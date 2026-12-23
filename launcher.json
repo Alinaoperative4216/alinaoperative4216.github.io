@@ -1,0 +1,10 @@
+{
+ "name": "FontCraft",
+ "icon": "🔤",
+ "about": "Offline font studio",
+ "details": "Draw letters, set spacing and export real .ttf and .woff2 fonts in the browser. A font tool and creation tool for the Craft apps.",
+ "group": "Make and design",
+ "order": 31,
+ "entry": "index.html",
+ "status": "alpha"
+}
