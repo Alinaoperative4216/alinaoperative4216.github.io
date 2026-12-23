@@ -1,11 +1,12 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.2, Build 2 (drawing tools), December 23, 2026.
+Status: concept v0.3, Build 3 (TTF export, TTF/OTF import, Craft Fonts), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
-tool and a creation tool: you draw a typeface, set its metrics and spacing,
-preview it in real words, and export a font you can install or use in the
-Craft apps. The `.ttf` export steps are in [TTF-PLAN.md](TTF-PLAN.md).
+tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
+to edit in vector mode, set metrics and spacing, preview it in real words, and
+export a font you can install or use in the Craft apps. The `.ttf` export and
+import notes are in [TTF-PLAN.md](TTF-PLAN.md).
 
 ## 1. What it is
 
@@ -50,8 +51,8 @@ studio, and it is external to `xoxide101`. FontCraft takes these shared parts:
   GSUB, `kern`; colour tables COLR, sbix, CBDT; and ignores `SVG ` glyphs. It
 does not list a bitmap-only font with no outlines.)
 - **Font facts it shows in Info:** designer, licence, scripts and languages —
-  the same facts our `name` records must carry (designer and licence come in
-  Build 3 when the model gets those fields).
+  the same facts our `name` records carry: designer (ID 9) and licence
+  (ID 13) are in the model and written since Build 3.
 - **Words for the same views:** Glyphs grid (search by character, code point
   or glyph name; copy character, code point, HTML entity, glyph name), Info,
   Waterfall, Tester, Compare (2–6 families, rows or columns) with **Guides**
@@ -73,10 +74,12 @@ One project is one font. The model lives in `js/model.js`.
 | Field | Meaning | Default |
 | --- | --- | --- |
 | `family`, `style` | Name shown in font menus | `Untitled font`, `Regular` |
-| `unitsPerEm` | Design units in one em | `1000` |
+| `designer`, `licence` | Credits and licence text (`name` IDs 9 and 13) | empty |
+| `unitsPerEm` | Design units in one em (16–16384; an imported font keeps its own) | `1000` |
 | `ascender`, `capHeight`, `xHeight`, `descender` | The metric lines | `800`, `700`, `500`, `−200` |
 | `glyphs` | One entry per glyph, keyed by glyph name | `notdef` + A–Z, a–z, 0–9, punctuation |
 | `kerning` | Pairs `{ left, right, value }` between glyph names | none |
+| `source` | Link to an imported source font `{ key, file, format, glyphs }`, or `null` | `null` |
 
 A glyph is `{ name, cp, advance, contours }`:
 
@@ -90,27 +93,42 @@ A glyph is `{ name, cp, advance, contours }`:
 The project file is `.fontcraft.json` (readable JSON). A project saved here
 opens in a later build without loss.
 
+**Source-backed projects (Build 3).** When you import a `.ttf` or `.otf`, the
+font bytes stay in this browser (IndexedDB `fontcraft` → `sources`) and the
+project holds only the glyphs you edit or add, plus the `source` link. The
+Edit overlay is a small file even for a 65,535-glyph font. On TTF export the
+overlay merges back into the source font (raw copy of unchanged glyphs; CFF
+glyphs converted to quadratic TrueType contours; edited glyphs replaced; new
+glyphs appended).
+
 ## 4. The studio
 
-- **Top bar:** logo, project name, undo/redo, Save, Offline pill, build badge.
-- **Ribbon:** Characters (add, import picture), Draw (select, pen, shape,
-  eraser), Metrics (metric lines, spacing), Export (TTF, WOFF2).
-- **Left panel — Characters:** rows for A–Z, a–z, 0–9 and punctuation. A
-  glyph without a real outline can show a mark. Click to pick a character.
+- **Top bar:** logo, project name, undo/redo, New, Open (project or font
+  file), Save, Offline pill, build badge.
+- **Ribbon:** Characters (add, import picture), Font (import font, Craft
+  Fonts), Draw (select, pen, shape, eraser), Export (TTF, WOFF2).
+- **Left panel — Characters tab:** rows for A–Z, a–z, 0–9 and punctuation,
+  then **More in this font** (with Show more) for large fonts. A search box
+  finds a character, a code point or a glyph name. A glyph without a real
+  outline can show a mark. Click to pick a character.
+- **Left panel — Craft Fonts tab:** the 7 files (6 families) used by the other
+  Craft apps, from `xoxide101/craft-fonts` at a pinned commit, each with an
+  **Import** button and a **Pick a font file…** fallback.
 - **Desk — glyph canvas:** paper cell with guides for ascender, cap height,
   x-height, baseline and descender; the start line at 0; the advance width
-  line; a faint cue of the picked character. Zoom and pan; on-canvas readouts
-  of advance and side bearings.
+  line; a faint cue of the picked character. The box follows the font's units
+  per em and metrics. Drawn shapes, metric lines, zoom and pan come later.
 - **Right panel — Inspector:** the picked glyph (character, codepoint, name,
-  advance, left and right side bearings, bounds) and the font (family, style,
-  units per em, ascender, cap height, x-height, descender).
+  advance, outline count, side bearings), **Reverse outline** and **Remove
+  overlap**; the font (family, style, designer, licence, units per em,
+  ascender, cap height, x-height, descender); a **Source font** block.
 - **Start screen:** blank font, or start from a starter set (later).
 - **Preview:** type sample words in the font being drawn, at several sizes,
-  on light and dark paper.
+  on light and dark paper (later).
 
 ## 5. Tools
 
-Built in Build 2 (marked ✓); the rest come in later builds.
+Built in Build 2 or Build 3 (marked ✓); the rest come in later builds.
 
 1. ✓ **Select / move:** click a point and drag it; Delete removes it.
 2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
@@ -119,23 +137,36 @@ Built in Build 2 (marked ✓); the rest come in later builds.
 3. ✓ **Shape:** rectangle and ellipse, dragged on the canvas.
 4. ✓ **Eraser:** click a point to remove it, or click inside a shape to
    remove the whole contour.
-5. **Import a picture** (later): load a PNG/JPG/SVG drawing to trace over it
+5. ✓ **Import fonts (Build 3):** `.ttf` and `.otf` (TrueType `glyf` and CFF).
+   Everything opens in vector mode: TrueType nodes stay exact; CFF cubics
+   become quadratic vector nodes within 0.25 font unit. Imported glyphs use
+   the same tools as drawn glyphs, layer by layer on the source font.
+6. ✓ **Reverse outline (Build 3):** reverse the picked contour, or the only
+   contour; TTF export also fixes a lone counter-clockwise outline.
+7. ✓ **Remove overlap (Build 3):** the plugin polygon clipper (PluginsCraft
+   `include/craft-polyclip.js`, polygon-clipping 0.15.7, MIT, vendored in
+   `js/vendor/`) unions overlapping shapes and cuts holes; curves flatten only
+   for the clip at 0.15 unit and the result is vector nodes again.
+8. **Import a picture** (later): load a PNG/JPG/SVG drawing to trace over it
    (the picture is a guide, never part of the font).
-6. **Metrics:** advance width and family edit now; sliders that move the
-   metric lines for the whole font come later.
-7. **Spacing** (Build 4): a row of glyphs to set advances by eye; kerning
-   pairs.
-8. ✓ **Undo / redo:** one step per action (120 steps). Export never touches
-   the project.
+9. **Metrics:** advance width, family, designer and licence edit now; sliders
+   that move the metric lines for the whole font come later.
+10. **Spacing** (Build 4): a row of glyphs to set advances by eye; kerning
+    pairs.
+11. ✓ **Undo / redo:** one step per action (120 steps). Export never touches
+    the project.
 
 ## 6. Export
 
-- **`.ttf` (Build 3):** TrueType file written in the page. Tables: `head`,
-  `hhea`, `maxp`, `OS/2`, `hmtx`, `cmap` (format 4), `loca`, `glyf`, `name`,
-  `post`. Quadratic contours map straight from the model. The byte-level
-  plan is in [TTF-PLAN.md](TTF-PLAN.md).
-- **Check:** load the bytes with the browser's `FontFace` API and draw sample
-  text on a canvas. A font that cannot render is not done.
+- **`.ttf` (Build 3, built):** TrueType file written in the page. Tables:
+  `head`, `hhea`, `maxp`, `OS/2`, `hmtx`, `cmap` (format 4 and/or format 12),
+  `loca`, `glyf`, `name` (including designer and licence), `post`. Quadratic
+  contours map straight from the model; unchanged source-font glyphs are
+  copied raw; CFF source glyphs are converted to quadratic contours. The
+  notes are in [TTF-PLAN.md](TTF-PLAN.md).
+- **Check:** load the bytes with the browser's `FontFace` API (`face.load()`).
+  The status line shows `Font check: pass` or the failure. A font that cannot
+  load is not done.
 - **`.woff` (Build 4):** the same tables in a WOFF 1 container; zlib
   compression is built into the browser (`CompressionStream('deflate')`).
 - **`.woff2` (Build 4):** WOFF2 container; it needs Brotli compression. Plan:
@@ -158,19 +189,19 @@ Built in Build 2 (marked ✓); the rest come in later builds.
 | Build | What it adds | Done when |
 | --- | --- | --- |
 | **1** | Repo, docs, plan, font model, studio shell | Live site shows Build 1; 15 tests pass |
-| **2** (this build) | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
-| 3 | `.ttf` export and font check ([TTF-PLAN.md](TTF-PLAN.md)) | An exported font loads with `FontFace` and draws A–Z, a–z, 0–9 in the browser |
+| **2** | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
+| **3** (this build) | `.ttf` export with `FontFace` check; TTF/OTF import with source-backed vector editing; Craft Fonts catalog (7 files of `craft-fonts`); designer and licence; Reverse outline; Remove overlap with the plugin clipper | A real font imports, edits on the canvas and exports to a `.ttf` that passes the browser's `FontFace` load |
 | 4 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
-| 5 | Preview specimen; import an existing `.ttf`/`.woff` to edit | Import → change → export round-trip |
-| 6 | Start screen and starter sets; shortcuts; `AGENTS.md` | A new user can make a first font without help |
+| 5 | Preview specimen; send to `craft-fonts`; start screen and starter sets; shortcuts; `AGENTS.md` | A new user can make a first font without help |
 
 ## 9. Open questions
 
 1. **ABDCraft:** closed — it is `storytold/fontcraft`; see §2. Still open:
    should FontCraft also manage and preview installed fonts like that app (item
    4), or only create new ones?
-2. **Outlines:** first export is TrueType (quadratic). Add cubic curves and
-   `.otf` (CFF) only if a later build needs them.
+2. **Outlines:** import reads TrueType and CFF (cubics become quadratic
+   nodes within 0.25 unit); export writes TrueType only. Writing CFF/`.otf`
+   stays open — add it only if a later build needs it.
 3. **WOFF2:** which Brotli encoder to vendor, and its licence and size?
 4. **Font library:** should FontCraft also preview and manage existing fonts,
    or only create new ones? Plan: create first.
@@ -178,5 +209,8 @@ Built in Build 2 (marked ✓); the rest come in later builds.
    the studio (it cannot push offline), or a zip download the user uploads.
 6. **Images to trace:** embed the picture in the project file, or keep it
    only for the session?
-7. **Contour direction:** the export plan keeps the drawn direction and adds a
-   Reverse outline button; is auto-fixing single contours acceptable?
+7. **Contour direction:** closed in Build 3 — a lone counter-clockwise
+   outline is reversed on export; several contours keep their direction, and
+   the Reverse outline button changes it by hand. **Font store growth:**
+   imported source fonts stay in IndexedDB (`fontcraft` → `sources`); add a
+   cache-size readout and cleanup in a later build.

@@ -1,33 +1,51 @@
 /* FontCraft — the studio (js/app.js).
  *
- * Build 2: drawing tools on the glyph canvas (select/move points, pen with
- * corner points and curve handles, rectangle and ellipse shapes, eraser),
- * undo/redo, autosave in this browser, Save/Open .fontcraft.json, and a live
- * outline and side-bearing readout. Everything stays in this browser.
+ * Build 3: TTF export, TTF/OTF import with source-backed editing in vector
+ * mode, the Craft Fonts catalog (fonts used by the other Craft apps), the
+ * plugin polygon tools (Remove overlap) and Reverse outline.
+ *
+ * Imported fonts stay in the browser (IndexedDB) as the source. The project
+ * holds only the glyphs you open for editing or add; TTF export merges the
+ * edited glyphs back into the source font. Everything stays in this browser.
  */
 (function () {
   'use strict';
 
   const Model = window.FontCraftModel;
+  const Sfnt = window.FontCraftSfnt;
+  const TTF = window.FontCraftTTF;
+  const Vector = window.FontCraftVector;
+  const Catalog = window.FontCraftCatalog;
   const $ = function (id) { return document.getElementById(id); };
 
   const PROJECT_KEY = 'fontcraft.project.v1';
   const UI_KEY = 'fontcraft.ui.v1';
+  const DB_NAME = 'fontcraft';
+  const DB_STORE = 'sources';
   const TOOLS = ['select', 'pen', 'shape', 'erase'];
   const SHAPES = ['rect', 'ellipse'];
+  const TABS = ['characters', 'craft'];
   const MAX_HISTORY = 120;
+  const MORE_STEP = 120;
   const NODE_HIT_PX = 9;
   const CLOSE_HIT_PX = 11;
   const MIN_SHAPE_UNITS = 8;
-  const VIEW = { xMin: -100, xMax: 1100, yMin: -350, yMax: 950 };
 
   const state = {
     font: Model.createFont({ family: 'Untitled font' }),
+    source: null, // parsed SfntFont of the imported source font (in memory)
+    srcCps: null, // sorted codepoints of the source font
+    working: {}, // glyphs opened from the source font, not edited yet
     picked: 65, // 'A'
     tool: 'select',
     shape: 'rect',
-    selected: null, // { contour, node }
-    active: null, // contour index that the pen is drawing
+    tab: 'characters',
+    filter: '',
+    moreShown: MORE_STEP,
+    gridTotal: 0,
+    moreTotal: 0,
+    moreShownCount: 0,
+    busy: false,
     build: null
   };
 
@@ -40,6 +58,7 @@
   let saveTimer = 0;
   let statusTimer = 0;
   let editBefore = null;
+  let checkFace = null;
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -49,8 +68,61 @@
     return 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
   }
 
+  function cleanName(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  // ---- glyphs: overlay project + source font ----
+
+  function sourceHas(cp) {
+    return !!(state.source && state.source.hasCp(cp));
+  }
+
+  /* The glyph for a codepoint: the edited/drawn copy in the project, or a
+   * glyph read from the source font into the session cache. */
+  function loadedGlyph(cp) {
+    const name = Model.glyphName(cp);
+    if (state.font.glyphs[name]) return state.font.glyphs[name];
+    if (state.working[name]) return state.working[name];
+    if (!state.source) return null;
+    const gid = state.source.gidForCp(cp);
+    if (!gid) return null;
+    const glyph = Model.createGlyph(cp, state.source.advance(gid));
+    glyph.contours = state.source.contours(gid);
+    state.working[name] = glyph;
+    return glyph;
+  }
+
   function currentGlyph() {
-    return Model.glyphFor(state.font, state.picked);
+    return loadedGlyph(state.picked);
+  }
+
+  /* The glyph to edit: a source glyph moves into the project on its first edit. */
+  function editableGlyph() {
+    const glyph = currentGlyph();
+    if (glyph && !state.font.glyphs[glyph.name]) state.font.glyphs[glyph.name] = glyph;
+    return glyph;
+  }
+
+  function glyphExists(cp) {
+    return !!Model.glyphFor(state.font, cp) || sourceHas(cp);
+  }
+
+  function glyphHasOutline(cp) {
+    const glyph = Model.glyphFor(state.font, cp);
+    if (glyph) return glyph.contours.length > 0;
+    if (!sourceHas(cp)) return false;
+    const gid = state.source.gidForCp(cp);
+    return !!gid && state.source.hasOutline(gid);
+  }
+
+  function sourceCodepoints() {
+    if (!state.source) return [];
+    if (!state.srcCps) {
+      const raw = typeof state.source.codepoints === 'function' ? state.source.codepoints() : state.source.codepoints;
+      state.srcCps = Array.from(raw || []).sort(function (a, b) { return a - b; });
+    }
+    return state.srcCps;
   }
 
   function theme() {
@@ -78,6 +150,17 @@
     ctx.closePath();
   }
 
+  /* The drawing box follows the font metrics, so 2048-unit fonts and fonts
+   * with tall ascenders fit the canvas. */
+  function viewBox() {
+    const f = state.font;
+    const upm = f.unitsPerEm || 1000;
+    const k = Math.max(0.25, upm / 1000);
+    const top = Math.max(f.ascender || 0, f.capHeight || 0, upm);
+    const bottom = Math.min(f.descender || 0, 0);
+    return { xMin: -100 * k, xMax: upm + 100 * k, yMin: bottom - 150 * k, yMax: top + 150 * k };
+  }
+
   // ---- status line ----
 
   function toolHint() {
@@ -101,13 +184,13 @@
     $('status-left').textContent = text;
   }
 
-  function flash(text) {
+  function flash(text, ms) {
     clearTimeout(statusTimer);
     setStatus(text);
     statusTimer = setTimeout(function () {
       statusTimer = 0;
       setStatus(toolHint());
-    }, 3500);
+    }, ms || 3500);
   }
 
   // ---- history ----
@@ -138,7 +221,15 @@
   }
 
   function ensurePicked() {
-    if (Model.glyphFor(state.font, state.picked)) return;
+    if (glyphExists(state.picked)) return;
+    for (const group of Model.CHAR_GROUPS) {
+      for (const ch of group.chars) {
+        const cp = ch.codePointAt(0);
+        if (glyphExists(cp)) { state.picked = cp; return; }
+      }
+    }
+    const cps = sourceCodepoints();
+    if (cps.length) { state.picked = cps[0]; return; }
     const list = Model.glyphList(state.font).filter(function (g) { return g.cp !== null; });
     state.picked = list.length ? list[0].cp : 65;
   }
@@ -156,6 +247,7 @@
     if (!font) { updateHistoryButtons(); return; }
     future.push(before);
     state.font = font;
+    state.working = {};
     clearEditState();
     ensurePicked();
     afterChange();
@@ -169,20 +261,97 @@
     if (!font) { updateHistoryButtons(); return; }
     past.push(before);
     state.font = font;
+    state.working = {};
     clearEditState();
     ensurePicked();
     afterChange();
     flash('Redone.');
   }
 
-  // ---- autosave and project files ----
+  // ---- browser storage: project text and source font bytes ----
+
+  function dbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('No browser database')); return; }
+      let req;
+      try { req = window.indexedDB.open(DB_NAME, 1); } catch (err) { reject(err); return; }
+      req.onupgradeneeded = function () {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Browser database failed')); };
+      req.onblocked = function () { reject(new Error('Browser database is blocked')); };
+    });
+  }
+
+  function sourcePut(key, bytes) {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        try {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(bytes, key);
+          tx.oncomplete = function () { db.close(); resolve(true); };
+          tx.onerror = tx.onabort = function () { db.close(); reject(tx.error || new Error('Could not store the source font')); };
+        } catch (err) { db.close(); reject(err); }
+      });
+    });
+  }
+
+  function sourceGet(key) {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        try {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).get(key);
+          req.onsuccess = function () { db.close(); resolve(req.result || null); };
+          req.onerror = function () { db.close(); reject(req.error || new Error('Could not read the source font')); };
+        } catch (err) { db.close(); reject(err); }
+      });
+    });
+  }
+
+  async function storeSource(key, bytes) {
+    try {
+      await sourcePut(key, bytes);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  async function restoreSource(silent) {
+    const link = state.font.source;
+    if (!link || state.source) return false;
+    try {
+      const data = await sourceGet(link.key);
+      if (data) {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+        const sfnt = Sfnt.parse(bytes);
+        if (sfnt.key !== link.key) throw new Error('The stored font does not match this project.');
+        state.source = sfnt;
+        state.srcCps = null;
+        state.working = {};
+        ensurePicked();
+        afterChange();
+        if (!silent) flash('Source font loaded: ' + (link.file || 'imported font') + ' · ' + sfnt.glyphCount.toLocaleString('en-US') + ' glyphs.');
+        return true;
+      }
+    } catch (err) {
+      /* fall through to the note below */
+    }
+    if (!silent) {
+      flash('The bytes of ' + (link.file || 'the source font') + ' are not in this browser. Use Import font… and pick the file again to edit its other glyphs.', 9000);
+    }
+    return false;
+  }
 
   function saveNow() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     try {
       localStorage.setItem(PROJECT_KEY, Model.serializeFont(state.font));
-      localStorage.setItem(UI_KEY, JSON.stringify({ picked: state.picked, tool: state.tool, shape: state.shape }));
+      localStorage.setItem(UI_KEY, JSON.stringify({ picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab }));
     } catch (err) {
       /* storage is off: the app still works in memory */
     }
@@ -200,6 +369,7 @@
         if (Number.isInteger(ui.picked) && ui.picked >= 0) state.picked = ui.picked;
         if (TOOLS.indexOf(ui.tool) >= 0) state.tool = ui.tool;
         if (SHAPES.indexOf(ui.shape) >= 0) state.shape = ui.shape;
+        if (TABS.indexOf(ui.tab) >= 0) state.tab = ui.tab;
       }
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
@@ -212,19 +382,13 @@
     ensurePicked();
   }
 
-  function fileNameFor(font) {
-    const clean = function (s) {
-      return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    };
-    const base = clean(font.family) || 'font';
-    const style = clean(font.style);
-    return base + (style && style !== 'regular' ? '-' + style : '') + '.fontcraft.json';
+  function fileNameFor(font, ext) {
+    const base = cleanName(font.family) || 'font';
+    const style = cleanName(font.style);
+    return base + (style && style !== 'regular' ? '-' + style : '') + ext;
   }
 
-  function saveFile() {
-    saveNow();
-    const name = fileNameFor(state.font);
-    const blob = new Blob([Model.serializeFont(state.font)], { type: 'application/json' });
+  function downloadBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -233,29 +397,58 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function saveFile() {
+    saveNow();
+    const name = fileNameFor(state.font, '.fontcraft.json');
+    downloadBlob(new Blob([Model.serializeFont(state.font)], { type: 'application/json' }), name);
     flash('Saved ' + name + '.');
   }
 
   function newFont() {
-    if (!window.confirm('Start a new blank font? This replaces the project kept in this browser.')) return;
+    if (!window.confirm('Start a new blank font? This replaces the project kept in this browser. Imported source fonts stay in this browser.')) return;
     state.font = Model.createFont({ family: 'Untitled font' });
+    state.source = null;
+    state.srcCps = null;
+    state.working = {};
     state.picked = 65;
+    state.filter = '';
+    state.moreShown = MORE_STEP;
+    $('glyph-search').value = '';
     past = [];
     future = [];
     clearEditState();
+    setTab('characters');
     afterChange();
     saveNow();
     flash('Started a new blank font.');
   }
 
-  async function openFileFrom(input) {
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (!file) return;
+  // ---- import: FontCraft projects, TTF and OTF fonts, Craft Fonts catalog ----
+
+  function tag4(bytes) {
+    return String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  }
+
+  async function openAnyFile(file) {
     try {
-      const text = await file.text();
-      const font = Model.parseFont(text);
-      if (!font) { flash('That file is not a FontCraft project.'); return; }
+      const buf = await file.arrayBuffer();
+      const len = buf.byteLength;
+      const head = new Uint8Array(buf, 0, Math.min(4, len));
+      const isFont = len >= 12 && (
+        (head[0] === 0 && head[1] === 1 && head[2] === 0 && head[3] === 0) ||
+        tag4(head) === 'OTTO' || tag4(head) === 'true' || tag4(head) === 'ttcf' || tag4(head) === 'wOFF'
+      );
+      if (isFont) {
+        await importFontBytes(new Uint8Array(buf), file.name);
+        return;
+      }
+      const font = Model.parseFont(new TextDecoder().decode(buf));
+      if (!font) { flash('That file is not a FontCraft project or a font.'); return; }
+      state.source = null;
+      state.srcCps = null;
+      state.working = {};
       state.font = font;
       past = [];
       future = [];
@@ -263,27 +456,345 @@
       ensurePicked();
       afterChange();
       saveNow();
-      flash('Opened ' + file.name + '.');
+      if (font.source) {
+        flash('Opened ' + file.name + '. Looking for its source font…', 6000);
+        await restoreSource(false);
+      } else {
+        flash('Opened ' + file.name + '.');
+      }
     } catch (err) {
       flash('Could not read that file.');
     }
   }
 
-  // ---- left panel: character grid ----
+  async function importFontBytes(bytes, fileName) {
+    let sfnt;
+    try {
+      sfnt = Sfnt.parse(bytes);
+    } catch (err) {
+      flash('Cannot import ' + fileName + ': ' + (err && err.message ? err.message : 'not a font') + '.', 8000);
+      return;
+    }
+    // Same source font as the open project: connect it and keep the edits.
+    if (state.font && state.font.source && !state.source && state.font.source.key === sfnt.key) {
+      state.source = sfnt;
+      state.srcCps = null;
+      state.working = {};
+      ensurePicked();
+      await storeSource(sfnt.key, bytes);
+      afterChange();
+      flash('Source font connected: ' + fileName + '. Your edits are kept.');
+      return;
+    }
+    state.source = sfnt;
+    state.srcCps = null;
+    state.working = {};
+    state.font = Model.cleanFont({
+      format: 'fontcraft.font',
+      family: sfnt.family || 'Untitled font',
+      style: sfnt.style || 'Regular',
+      designer: sfnt.designer || '',
+      licence: sfnt.licence || '',
+      unitsPerEm: sfnt.unitsPerEm,
+      ascender: sfnt.ascender,
+      descender: sfnt.descender,
+      capHeight: sfnt.capHeight,
+      xHeight: sfnt.xHeight,
+      glyphs: {},
+      kerning: [],
+      source: { key: sfnt.key, file: fileName, format: sfnt.outline, glyphs: sfnt.glyphCount }
+    });
+    past = [];
+    future = [];
+    state.filter = '';
+    state.moreShown = MORE_STEP;
+    $('glyph-search').value = '';
+    clearEditState();
+    state.picked = 65;
+    ensurePicked();
+    setTab('characters');
+    const stored = await storeSource(sfnt.key, bytes);
+    afterChange();
+    saveNow();
+    const how = sfnt.outline === 'cff'
+      ? 'CFF curves become quadratic vector nodes (within 0.25 unit).'
+      : 'TrueType vector nodes stay exact.';
+    const keep = stored ? '' : ' Browser storage is off: the font stays in memory for this tab only.';
+    flash('Imported ' + sfnt.family + ' ' + sfnt.style + ' · ' + sfnt.glyphCount.toLocaleString('en-US') + ' glyphs · ' + sfnt.unitsPerEm + ' units per em. ' + how + keep, 9000);
+  }
 
-  function gridGroups() {
-    const groups = Model.CHAR_GROUPS.map(function (g) { return { label: g.label, chars: g.chars }; });
+  async function importFontFile(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      await importFontBytes(new Uint8Array(buf), file.name);
+    } catch (err) {
+      flash('Could not read ' + file.name + '.');
+    }
+  }
+
+  async function importCatalog(index) {
+    const entry = Catalog.fonts[index];
+    if (!entry || state.busy) return;
+    state.busy = true;
+    clearTimeout(statusTimer);
+    statusTimer = 0;
+    setStatus('Downloading ' + Catalog.labelFor(entry) + ' (' + (entry.bytes / 1048576).toFixed(1) + ' MB)…');
+    try {
+      const res = await fetch(Catalog.urlFor(entry), { cache: 'force-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const buf = await res.arrayBuffer();
+      setStatus('Importing ' + Catalog.labelFor(entry) + ' (' + (buf.byteLength / 1048576).toFixed(1) + ' MB)…');
+      await new Promise(function (r) { setTimeout(r, 30); });
+      state.busy = false;
+      await importFontBytes(new Uint8Array(buf), entry.file.split('/').pop());
+    } catch (err) {
+      state.busy = false;
+      clearTimeout(statusTimer);
+      statusTimer = 0;
+      flash('Cannot download ' + Catalog.labelFor(entry) + ' (' + (err && err.message ? err.message : 'network error') + '). Use "Pick a font file…" and choose ' + entry.file.split('/').pop() + ' from your craft-fonts folder.', 10000);
+    }
+  }
+
+  // ---- TTF export ----
+
+  async function exportTTF() {
+    if (state.busy) return;
+    state.busy = true;
+    const src = state.source;
+    const big = !!(src && src.outline === 'cff' && src.glyphCount > 5000);
+    clearTimeout(statusTimer);
+    statusTimer = 0;
+    setStatus(big
+      ? 'Writing TTF from ' + src.glyphCount.toLocaleString('en-US') + ' CFF glyphs in vector mode… this can take up to 30 s.'
+      : 'Writing TTF…');
+    $('export-ttf-btn').disabled = true;
+    await new Promise(function (r) { setTimeout(r, 40); });
+    let bytes = null;
+    let failure = '';
+    try {
+      bytes = TTF.buildTTF(state.font, { source: src || undefined });
+    } catch (err) {
+      failure = err && err.message ? err.message : String(err);
+    }
+    $('export-ttf-btn').disabled = false;
+    state.busy = false;
+    if (!bytes) {
+      flash('TTF export failed: ' + failure, 10000);
+      return;
+    }
+    const name = fileNameFor(state.font, '.ttf');
+    downloadBlob(new Blob([bytes], { type: 'font/ttf' }), name);
+
+    // Check that the browser can load the font it just wrote.
+    let check = 'not checked';
+    if (typeof FontFace !== 'undefined' && document.fonts) {
+      try {
+        const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        const face = new FontFace('FontCraftCheck', copy);
+        await face.load();
+        if (checkFace) {
+          try { document.fonts.delete(checkFace); } catch (err) { /* old face */ }
+        }
+        document.fonts.add(face);
+        checkFace = face;
+        check = 'pass';
+      } catch (err) {
+        check = 'FAILED';
+      }
+    }
+    const edited = Object.keys(state.font.glyphs).filter(function (k) { return k !== 'notdef'; }).length;
+    const parts = [edited + (edited === 1 ? ' edited or new glyph' : ' edited or new glyphs')];
+    if (src) parts.push(src.glyphCount.toLocaleString('en-US') + ' source glyphs');
+    flash('Exported ' + name + ' · ' + bytes.length.toLocaleString('en-US') + ' bytes · 10 tables · ' + parts.join(', ') + ' · Font check: ' + check + '.', 12000);
+  }
+
+  // ---- outline tools (vector) ----
+
+  function reverseOutline() {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    let index = state.selected ? state.selected.contour : -1;
+    if (index < 0 || !glyph.contours[index]) {
+      if (glyph.contours.length === 1) index = 0;
+      else if (!glyph.contours.length) { flash('This glyph has no outline to reverse.'); return; }
+      else { flash('Pick a point on the outline to reverse first. A glyph with one outline reverses directly.'); return; }
+    }
+    const count = glyph.contours[index].length;
+    mutate(function () { glyph.contours[index].reverse(); });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Reversed outline ' + (index + 1) + ' (' + count + ' points). TTF export sets the winding of single outlines.');
+  }
+
+  function mergeOutlines() {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    if (glyph.contours.length < 2) {
+      flash('Nothing to merge: this glyph has fewer than two shapes.');
+      return;
+    }
+    let out;
+    try {
+      out = Vector.removeOverlap(glyph.contours);
+    } catch (err) {
+      flash('Remove overlap failed: ' + (err && err.message ? err.message : 'unknown error') + '.', 7000);
+      return;
+    }
+    if (!out.length) { flash('Remove overlap found no shape left.'); return; }
+    mutate(function () { glyph.contours = out; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    const points = out.reduce(function (n, c) { return n + c.length; }, 0);
+    flash('Removed overlaps: ' + out.length + (out.length === 1 ? ' shape' : ' shapes') + ' · ' + points + ' vector points (plugin polygon clipper, 0.15-unit curve tolerance).', 6000);
+  }
+
+  // ---- left panel: tabs, search, character grid, Craft Fonts ----
+
+  function setTab(name) {
+    if (TABS.indexOf(name) < 0) return;
+    state.tab = name;
+    const onCharacters = name === 'characters';
+    $('tab-characters').setAttribute('aria-selected', onCharacters ? 'true' : 'false');
+    $('tab-craft').setAttribute('aria-selected', onCharacters ? 'false' : 'true');
+    $('glyph-grid').hidden = !onCharacters;
+    $('search-wrap').hidden = !onCharacters;
+    $('craft-panel').hidden = onCharacters;
+    scheduleSave();
+  }
+
+  function renderCraftPanel() {
+    const host = $('craft-panel');
+    host.textContent = '';
+    const intro = document.createElement('p');
+    intro.className = 'hint';
+    intro.style.marginBottom = '8px';
+    intro.textContent = 'These are the fonts used in the other Craft apps. Import opens the font in vector mode. Nothing changes in FontCraft until you click Import.';
+    host.appendChild(intro);
+    Catalog.fonts.forEach(function (entry, index) {
+      const card = document.createElement('article');
+      card.className = 'craft-card';
+      const title = document.createElement('h3');
+      title.textContent = Catalog.labelFor(entry);
+      card.appendChild(title);
+      const meta = document.createElement('div');
+      meta.className = 'craft-meta';
+      meta.textContent = (entry.bytes / 1048576).toFixed(1) + ' MB · ' + entry.scripts.join(', ') + ' · ' + entry.licence;
+      card.appendChild(meta);
+      const used = document.createElement('div');
+      used.className = 'craft-meta';
+      used.textContent = 'Used for: ' + entry.used;
+      card.appendChild(used);
+      const file = document.createElement('div');
+      file.className = 'craft-meta';
+      file.textContent = entry.file;
+      card.appendChild(file);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = 'Import';
+      btn.title = 'Download ' + entry.file + ' and open it for editing';
+      btn.addEventListener('click', function () { importCatalog(index); });
+      card.appendChild(btn);
+      host.appendChild(card);
+    });
+    const note = document.createElement('p');
+    note.className = 'hint craft-note';
+    note.style.marginBottom = '8px';
+    note.textContent = 'Fonts come from github.com/' + Catalog.repo + ' at commit ' + Catalog.commit.slice(0, 7) + ' (' + Catalog.fonts.length + ' files, 6 families). The first import needs a network link. After that the font stays in this browser.';
+    host.appendChild(note);
+    const pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'btn';
+    pickBtn.style.marginBottom = '8px';
+    pickBtn.textContent = 'Pick a font file…';
+    pickBtn.title = 'Choose a .ttf or .otf file from this computer';
+    pickBtn.addEventListener('click', function () { $('font-file').click(); });
+    host.appendChild(pickBtn);
+    const offline = document.createElement('p');
+    offline.className = 'hint';
+    offline.textContent = 'No download? Use "Pick a font file…" and choose the file from your craft-fonts folder. The licence of each font is in its OFL.txt next to the file in that repository.';
+    host.appendChild(offline);
+  }
+
+  function knownCodepoints() {
     const known = new Set();
     for (const group of Model.CHAR_GROUPS) {
       for (const ch of group.chars) known.add(ch.codePointAt(0));
     }
-    let extra = '';
-    for (const glyph of Model.glyphList(state.font)) {
-      if (glyph.cp === null || known.has(glyph.cp)) continue;
-      try { extra += String.fromCodePoint(glyph.cp); } catch (err) { /* skip bad codepoint */ }
+    return known;
+  }
+
+  /* Every codepoint in the font beyond the named groups: source font glyphs
+   * plus added glyphs. Sorted. */
+  function extraCodepoints() {
+    const known = knownCodepoints();
+    const seen = new Set();
+    const out = [];
+    for (const cp of sourceCodepoints()) {
+      if (!known.has(cp) && !seen.has(cp)) { seen.add(cp); out.push(cp); }
     }
-    if (extra) groups.push({ label: 'More in this font', chars: extra });
+    for (const glyph of Model.glyphList(state.font)) {
+      if (glyph.cp !== null && !known.has(glyph.cp) && !seen.has(glyph.cp)) { seen.add(glyph.cp); out.push(glyph.cp); }
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+
+  function matchesFilter(cp, query) {
+    if (!query) return true;
+    const chars = Array.from(query);
+    if (chars.length === 1) return cp === chars[0].codePointAt(0);
+    const lower = query.toLowerCase();
+    const hex = lower.replace(/^u\+/, '').replace(/^0x/, '').replace(/^\\u/, '');
+    if (/^[0-9a-f]{1,6}$/.test(hex) && cp === parseInt(hex, 16)) return true;
+    let ch = '';
+    try { ch = String.fromCodePoint(cp); } catch (err) { return false; }
+    if (ch.toLowerCase() === lower) return true;
+    return Model.glyphName(cp).toLowerCase().indexOf(lower) >= 0;
+  }
+
+  function gridGroups() {
+    const query = state.filter.trim();
+    if (query) {
+      const seen = new Set();
+      const found = [];
+      for (const group of Model.CHAR_GROUPS) {
+        for (const ch of group.chars) {
+          const cp = ch.codePointAt(0);
+          if (!seen.has(cp) && matchesFilter(cp, query)) { seen.add(cp); found.push(cp); }
+        }
+      }
+      for (const cp of extraCodepoints()) {
+        if (!seen.has(cp) && matchesFilter(cp, query)) { seen.add(cp); found.push(cp); }
+      }
+      found.sort(function (a, b) { return a - b; });
+      state.gridTotal = found.length;
+      return [{ label: 'Matches (' + found.length.toLocaleString('en-US') + ')', cps: found.slice(0, state.moreShown) }];
+    }
+    const groups = Model.CHAR_GROUPS.map(function (g) {
+      return { label: g.label, cps: Array.from(g.chars, function (ch) { return ch.codePointAt(0); }) };
+    });
+    const extra = extraCodepoints();
+    state.moreTotal = extra.length;
+    state.moreShownCount = Math.min(extra.length, state.moreShown);
+    if (extra.length) {
+      groups.push({
+        label: 'More in this font (' + extra.length.toLocaleString('en-US') + ')',
+        cps: extra.slice(0, state.moreShown)
+      });
+    }
     return groups;
+  }
+
+  function cellChar(cp) {
+    if (cp === 32) return '␣';
+    if (cp < 32 || cp === 127 || (cp >= 0x80 && cp < 0xa0)) return '·';
+    try { return String.fromCodePoint(cp); } catch (err) { return '·'; }
   }
 
   function pickCharacter(cp) {
@@ -306,25 +817,41 @@
       wrap.appendChild(head);
       const grid = document.createElement('div');
       grid.className = 'glyph-cells';
-      for (const ch of group.chars) {
-        const cp = ch.codePointAt(0);
-        const glyph = Model.glyphFor(state.font, cp);
+      for (const cp of group.cps) {
+        const present = glyphExists(cp);
+        const outline = glyphHasOutline(cp);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'glyph-cell';
-        if (!glyph) btn.classList.add('missing');
-        if (glyph && glyph.contours.length) btn.classList.add('has-outline');
+        if (!present) btn.classList.add('missing');
+        if (outline) btn.classList.add('has-outline');
         btn.dataset.cp = String(cp);
-        btn.title = (glyph ? glyph.name : 'no glyph') + ' · ' + codeLabel(cp) +
-          (glyph && glyph.contours.length ? ' · has an outline' : '');
+        btn.title = Model.glyphName(cp) + ' · ' + codeLabel(cp) +
+          (outline ? ' · has an outline' : present ? '' : ' · not in this font');
         btn.setAttribute('aria-pressed', cp === state.picked ? 'true' : 'false');
         if (cp === state.picked) btn.classList.add('picked');
-        btn.textContent = ch === ' ' ? '␣' : ch;
+        btn.textContent = cellChar(cp);
         btn.addEventListener('click', function () { pickCharacter(cp); });
         grid.appendChild(btn);
       }
       wrap.appendChild(grid);
       host.appendChild(wrap);
+    }
+    // "Show more" for long lists (big CJK fonts, search results).
+    const query = state.filter.trim();
+    const total = query ? state.gridTotal : state.moreTotal;
+    const shown = query ? state.moreShown : state.moreShownCount;
+    if (total > shown) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'btn more-btn';
+      const left = total - shown;
+      more.textContent = 'Show ' + Math.min(MORE_STEP, left).toLocaleString('en-US') + ' more… (' + left.toLocaleString('en-US') + ' left)';
+      more.addEventListener('click', function () {
+        state.moreShown += MORE_STEP;
+        renderGrid();
+      });
+      host.appendChild(more);
     }
   }
 
@@ -465,6 +992,7 @@
 
     const col = theme();
     const font = state.font;
+    const VIEW = viewBox();
     const glyph = currentGlyph();
     const ch = String.fromCodePoint(state.picked);
 
@@ -523,8 +1051,8 @@
     }
 
     // Vertical lines: origin and advance width.
-    const vTop = Y(font.ascender + 100);
-    const vBottom = Y(font.descender - 100);
+    const vTop = Y(VIEW.yMax);
+    const vBottom = Y(VIEW.yMin);
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = col.line;
     ctx.beginPath();
@@ -670,7 +1198,7 @@
           if (node.on) {
             const s = picked ? 8 : 6;
             ctx.fillStyle = picked ? col.accent : col.paper;
-            ctx.strokeStyle = picked ? col.accent : col.accent;
+            ctx.strokeStyle = col.accent;
             ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
             ctx.strokeRect(p.x - s / 2, p.y - s / 2, s, s);
           } else {
@@ -744,7 +1272,7 @@
 
   function onPointerDown(e) {
     if (e.button !== 0) return;
-    const glyph = currentGlyph();
+    const glyph = editableGlyph();
     if (!glyph) return;
     const canvas = $('glyph-canvas');
     const pt = eventPoint(e);
@@ -960,7 +1488,7 @@
 
   function deleteSelectedNode() {
     if (!state.selected) return;
-    const glyph = currentGlyph();
+    const glyph = editableGlyph();
     if (!glyph) return;
     const sel = state.selected;
     mutate(function () {
@@ -980,8 +1508,7 @@
     const chars = Array.from(answer.trim());
     if (!chars.length) return;
     const cp = chars[0].codePointAt(0);
-    const existing = Model.glyphFor(state.font, cp);
-    if (existing) {
+    if (glyphExists(cp)) {
       pickCharacter(cp);
       flash('That character is already in the font.');
       return;
@@ -1017,6 +1544,26 @@
     updateCap();
   }
 
+  function updateSourceBlock() {
+    const src = state.source;
+    const link = state.font.source;
+    const line = $('insp-source');
+    const hint = $('source-hint');
+    if (src) {
+      const fmt = src.outline === 'cff'
+        ? 'OpenType CFF curves become quadratic vector nodes (within 0.25 unit).'
+        : 'TrueType vector nodes are kept exact.';
+      line.textContent = (link && link.file ? link.file : 'Imported font') + ' · ' + src.glyphCount.toLocaleString('en-US') + ' glyphs · ' + src.unitsPerEm + ' units per em';
+      hint.textContent = fmt + ' Only glyphs you edit or add live in this project; the other glyphs stay in this browser\'s copy of the source font and are merged on TTF export.';
+    } else if (link) {
+      line.textContent = 'Not connected: ' + (link.file || 'source font') + ' (' + (link.glyphs || 0).toLocaleString('en-US') + ' glyphs)';
+      hint.textContent = 'The font bytes are not in this browser. Use Import font… and pick ' + (link.file || 'the font file') + ' again to edit its other glyphs.';
+    } else {
+      line.textContent = 'Drawn in FontCraft.';
+      hint.textContent = 'No source font. The project keeps every glyph as vector nodes.';
+    }
+  }
+
   function updateInspector() {
     const font = state.font;
     const glyph = currentGlyph();
@@ -1029,12 +1576,15 @@
     advance.disabled = !glyph;
     $('insp-family').value = font.family;
     $('insp-style').textContent = font.style;
+    $('insp-designer').value = font.designer || '';
+    $('insp-licence').value = font.licence || '';
     $('insp-upm').textContent = String(font.unitsPerEm);
     $('insp-asc').textContent = String(font.ascender);
     $('insp-cap').textContent = String(font.capHeight);
     $('insp-x').textContent = String(font.xHeight);
     $('insp-desc').textContent = String(font.descender);
     $('project-name').textContent = font.family;
+    updateSourceBlock();
     updateGlyphRows();
   }
 
@@ -1089,7 +1639,7 @@
       $('build-rev').textContent = build.revision ? ' · ' + build.revision : '';
       $('status-build').textContent = 'Build ' + (build.revision || '?');
     } catch (err) {
-      /* file:// has no fetch; the page keeps its default v1 mark */
+      /* file:// has no fetch; the page keeps its default mark */
     }
   }
 
@@ -1099,9 +1649,36 @@
   $('redo-btn').addEventListener('click', redo);
   $('save-btn').addEventListener('click', saveFile);
   $('open-btn').addEventListener('click', function () { $('open-file').click(); });
-  $('open-file').addEventListener('change', function () { openFileFrom($('open-file')); });
+  $('open-file').addEventListener('change', function () {
+    const input = $('open-file');
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (file) openAnyFile(file);
+  });
   $('new-btn').addEventListener('click', newFont);
   $('add-char-btn').addEventListener('click', addCharacter);
+  $('import-font-btn').addEventListener('click', function () { $('font-file').click(); });
+  $('font-file').addEventListener('change', function () { importFontFile($('font-file')); });
+  $('export-ttf-btn').addEventListener('click', exportTTF);
+  $('reverse-btn').addEventListener('click', reverseOutline);
+  $('merge-btn').addEventListener('click', mergeOutlines);
+  $('craft-tab-btn').addEventListener('click', function () { setTab('craft'); });
+  document.querySelectorAll('[data-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setTab(btn.dataset.tab); });
+  });
+
+  $('glyph-search').addEventListener('input', function () {
+    state.filter = $('glyph-search').value;
+    state.moreShown = MORE_STEP;
+    renderGrid();
+  });
+  $('glyph-search').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const groups = gridGroups();
+    renderGrid();
+    if (groups.length && groups[0].cps.length) pickCharacter(groups[0].cps[0]);
+  });
 
   document.querySelectorAll('[data-tool]').forEach(function (btn) {
     btn.addEventListener('click', function () { setTool(btn.dataset.tool); });
@@ -1126,6 +1703,7 @@
     if (raw === '') return;
     const value = Number(raw);
     if (!Number.isFinite(value)) return;
+    if (!editableGlyph()) return;
     if (Model.setAdvance(state.font, state.picked, value) === null) return;
     drawGlyphCanvas();
     updateGlyphRows();
@@ -1136,7 +1714,7 @@
     const raw = $('insp-advance').value.trim();
     if (raw !== '') {
       const value = Number(raw);
-      if (Number.isFinite(value)) Model.setAdvance(state.font, state.picked, value);
+      if (Number.isFinite(value) && editableGlyph()) Model.setAdvance(state.font, state.picked, value);
     }
     if (before && Model.serializeFont(state.font) !== before) remember(before);
     afterChange();
@@ -1152,6 +1730,23 @@
     if (before && Model.serializeFont(state.font) !== before) remember(before);
     afterChange();
   });
+
+  function bindFontText(inputId, field, fallback) {
+    $(inputId).addEventListener('focus', function () { editBefore = Model.serializeFont(state.font); });
+    $(inputId).addEventListener('change', function () {
+      const before = editBefore;
+      editBefore = null;
+      const value = $(inputId).value;
+      const draft = Object.assign({}, state.font);
+      draft[field] = value;
+      const clean = Model.cleanFont(draft);
+      state.font[field] = clean ? clean[field] : fallback;
+      if (before && Model.serializeFont(state.font) !== before) remember(before);
+      afterChange();
+    });
+  }
+  bindFontText('insp-designer', 'designer', '');
+  bindFontText('insp-licence', 'licence', '');
 
   window.addEventListener('keydown', function (e) {
     const tag = ((e.target && e.target.tagName) || '').toLowerCase();
@@ -1207,7 +1802,10 @@
   // ---- start ----
 
   loadSaved();
+  setTab(state.tab);
+  renderCraftPanel();
   refresh();
   updateHistoryButtons();
   loadBuild();
+  restoreSource(false);
 })();

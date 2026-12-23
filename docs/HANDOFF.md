@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 2).
+Last update: December 23, 2026 (Build 3).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -13,110 +13,159 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Live site (the same files) | <https://xoxide101.github.io/fontcraft/> — GitHub Pages serves `main`, repo root |
 | Workspace copy | `apps/fontcraft/` in the Craft workspace |
 | Studio base (read) | <https://github.com/xoxide101/presscraft> — the PressCraft studio pattern |
-| ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23. Shared parts: Craft Fonts store, Info facts, Glyphs/Guides words, and the 10 tables its reader reads (same set Build 3 writes). See SPEC §2. |
-| Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> |
+| ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23. Shared parts: Craft Fonts store, Info facts, Glyphs/Guides words, and the 10 tables its reader reads (the same set FontCraft writes). See SPEC §2. |
+| Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
+| Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
 GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 2)
+## State of the work (Build 3)
 
-- `build.json`: app `fontcraft`, version 1, revision 2.
-- Tests: 20, all pass (`npm test` in this folder).
+- `build.json`: app `fontcraft`, version 1, revision 4.
+- Tests: 44, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+  `ttf` 10, `vector` 6.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
-- The shell opens offline by double-click on `index.html` (like PressCraft).
-  ES modules are not used in the page, so `file://` works.
-- Build 1 was reviewed at the start of Build 2: the advance field no longer
-  turns empty to 0, and focus/change handling for advance and family gives one
-  undo step per edit.
+- The page still opens offline by double-click on `index.html` (classic
+  scripts, no ES modules). Only the first download of a Craft Fonts entry
+  needs a network link.
+- Build 3 browser check (Cloud browser on a local server):
+  - BIZ UDPGothic Regular (`.ttf`, 13,932 glyphs, 2048 upm) imported through
+    **Import font…**; a curve node dragged on the canvas; **Export TTF** gave
+    4,508,564 bytes, 10 tables, Font check pass; fontTools: 0 bounds mismatches
+    on 240 sampled glyphs; 300 random glyphs identical to the source.
+  - Noto Sans CJK SC Regular (`.otf`, 65,535 CFF glyphs) imported; 永
+    (U+6C38) opened and its advance changed to 1012; **Export TTF** gave
+    25,772,464 bytes in about 4 s, Font check pass; 400 sampled glyphs
+    identical; fontTools: 0 bounds mismatches. (The CFF path reads cubic
+    charstrings into quadratic nodes within 0.25 font unit.)
+  - Remove overlap on the real `A` (outer + counter) returned a clean vector
+    outline; Undo restored the 16-point original. Reverse outline worked on `I`.
+  - Noto Sans Thai Regular imported from the **Craft Fonts** tab (network
+    download from the pinned raw URL). A reload reconnected the source font
+    from IndexedDB and kept the edited `A`.
+  - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
+    (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 2)
+## What the app is (Build 3)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
-short plan are in [SPEC.md](SPEC.md); the `.ttf` plan is in
+short plan are in [SPEC.md](SPEC.md); export/import notes are in
 [TTF-PLAN.md](TTF-PLAN.md).
 
 Built so far:
 
 1. **Font model** (`js/model.js`): one project = one font object. Family,
-   style, 1000 units per em, metric lines (ascender 800, cap 700, x-height
-   500, descender −200), glyphs keyed by name (`.notdef`, A–Z, a–z, 0–9 and
-   punctuation at start), kerning pairs. `cleanFont` checks and clamps any
-   loaded project; `serializeFont` / `parseFont` read and write
-   `.fontcraft.json` text. `rectangleContour` and `ellipseContour` build the
-   shape outlines (quadratic nodes for the ellipse).
-2. **Studio shell** (`index.html`, `css/fontcraft.css`, `js/app.js`), in the
-   PressCraft look: top bar, tool ribbon, left Characters grid, centre canvas
-   desk with metric lines, right Inspector, status bar.
-3. **Drawing tools (Build 2):**
-   - **Select** (`V`): click a point, drag to move it; Delete/Backspace
-     removes the picked point.
-   - **Pen** (`P`): click adds an on-curve point; press-and-drag pulls an
-     off-curve handle after that point (the control for the next segment);
-     click the first point (or Enter) closes the contour; Esc drops the shape
-     being drawn.
-   - **Shape** (`U`): drag to draw a **Rectangle** or **Ellipse** (chosen in
-     the ribbon). Clamped to at least 8 units.
-   - **Erase** (`E`): click a point to remove it; click inside a shape to
-     remove the whole contour.
-4. **History:** undo/redo buttons and `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`).
-   One action = one step (a node drag is one step). Up to 120 steps.
-5. **Autosave and files:** the project saves to localStorage
-   `fontcraft.project.v1` (debounced 250 ms, flushed on hide/unload). Save
-   writes `<family>.fontcraft.json`; Open reads it back; New starts a blank
-   font. **+ Character** adds a character to the font.
-6. **Inspector:** character, codepoint, glyph name, advance width, outline
-   count, side bearings (Left = xMin, Right = advance − xMax); font family and
-   metrics. Advance width and family edit now, each as one undo step. The
-   grid marks characters that have an outline.
+   style, designer, licence, units per em (native; default 1000), metrics,
+   glyphs keyed by name, kerning pairs, an optional `source` link.
+   `cleanFont` checks and clamps any loaded project; `serializeFont` /
+   `parseFont` read and write `.fontcraft.json`; `rectangleContour` and
+   `ellipseContour` build shapes. Limits: 1024 overlay glyphs, 128 contours,
+   2048 nodes per contour, advance and coordinate 16384, units per em
+   16–16384.
+2. **Studio** (`index.html`, `css/fontcraft.css`, `js/app.js`) in the
+   PressCraft look: top bar, ribbon, left library, canvas desk, inspector,
+   status bar.
+3. **Drawing tools (Build 2):** Select (`V`), Pen (`P`, drag pulls a curve
+   handle, click the first point or Enter closes, Esc drops the shape), Shape
+   (`U`, rectangle or ellipse), Erase (`E`). Undo/redo (120 steps, `Ctrl+Z` /
+   `Ctrl+Shift+Z` / `Ctrl+Y`). One action = one step.
+4. **Import (Build 3):** **Import font…** or **Open…** reads `.ttf` and `.otf`
+   (magic sniffed). `js/sfnt.js` reads `glyf` (simple and composite) and CFF
+   (CID-keyed Type 2 charstrings); CFF cubics become quadratic nodes within
+   0.25 unit. Glyphs load on demand; only edited or added glyphs enter the
+   project. The font bytes stay in IndexedDB (`fontcraft` → `sources`); the
+   autosaved project is small.
+5. **Craft Fonts tab (Build 3):** lists the 7 files of `xoxide101/craft-fonts`
+   at the pinned commit (`js/craft-fonts.js`); **Import** downloads from the
+   pinned raw URL; **Pick a font file…** opens a local file instead. The
+   Characters tab has a search box (character, `U+3042`, glyph name) and
+   **More in this font** with **Show more** (120 at a time).
+6. **Vector tools (Build 3):** **Reverse outline** (picked contour, or the
+   only one); **Remove overlap** via `js/vector.js` +
+   `js/vendor/craft-polyclip.js` (0.15-unit flatten for the clip, result is
+   vector nodes, outer clockwise, holes counter-clockwise).
+7. **Export TTF (Build 3):** `js/ttf.js` writes the ten tables, checksums,
+   `cmap` format 4 and/or 12, designer (ID 9) and licence (ID 13). The page
+   downloads `<family>.ttf`, loads the bytes with `FontFace` and reports
+   `Font check: pass` (or the failure) plus byte size, table count and glyph
+   counts. Source merge: unchanged glyphs copied raw, CFF glyphs converted,
+   edited glyphs replaced, new glyphs appended.
+8. **Autosave and files:** localStorage `fontcraft.project.v1` (debounced
+   250 ms, flushed on hide/unload) and `fontcraft.ui.v1`. **Save** writes
+   `<family>.fontcraft.json`; **Open…** reads a project or a font; **New**
+   starts a blank font; `Ctrl+S` saves. **+ Character** adds a character.
 
-Not built yet: `.ttf` export (Build 3 — see [TTF-PLAN.md](TTF-PLAN.md)),
-`.woff`/`.woff2`, spacing and kerning, preview page, import of an existing
-font, picture tracing, start screen.
+Not built yet: `.woff`/`.woff2` export (Build 4), spacing and kerning tools
+(Build 4), preview page, sending a font to `craft-fonts`, picture tracing,
+start screen.
 
 ## Files
 
     index.html              studio shell; holds the ?v= marks
     css/fontcraft.css       one stylesheet, PressCraft colour tokens, light + dark
     js/model.js             the font project document and shape helpers
-    js/app.js               the studio: tools, canvas, history, storage, inspector
+    js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours
+    js/ttf.js               writes a .ttf: ten tables, checksums, source merge
+    js/vector.js            curve flattening and Remove overlap
+    js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
+    js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
+    js/app.js               the studio: tools, canvas, history, storage, inspector, import/export
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
-    test/model.test.js      20 tests for js/model.js
+    test/model.test.js      22 tests for js/model.js
+    test/sfnt.test.js       6 tests for js/sfnt.js
+    test/ttf.test.js        10 tests for js/ttf.js
+    test/vector.test.js     6 tests for js/vector.js
     docs/SPEC.md            product spec and the short plan
-    docs/TTF-PLAN.md        TrueType (.ttf) export plan for Build 3
+    docs/TTF-PLAN.md        TrueType export and import notes, as built
     docs/HANDOFF.md         this file
-    docs/API-MAP.md         the model's exports and the planned bridge
+    docs/API-MAP.md         module exports and browser storage
 
 `js/model.js` is a UMD-style script: in the browser it sets
 `window.FontCraftModel`; in Node `require('./js/model.js')` returns the same
-API. That is how the page stays double-click offline and still has tests.
+API. The other modules follow the same pattern (`FontCraftSfnt`,
+`FontCraftTTF`, `FontCraftVector`, `FontCraftCatalog`; the vendored clipper
+sets `window.polygonClipping`). That is how the page stays double-click
+offline and still has tests.
 
 ## Storage
 
 - `fontcraft.project.v1` — the open project, `serializeFont` text (autosave).
-- `fontcraft.ui.v1` — `{ picked, tool, shape }`.
-- Both keys start with `fontcraft.` so apps on the same web address do not
-  mix. Every read and write is wrapped in try/catch: with storage off, the
-  app still works in memory.
-- Planned: `fontcraft.recent.v1`; IndexedDB if projects grow large.
+  For an imported font: the overlay glyphs only, plus the `source` link.
+- `fontcraft.ui.v1` — `{ picked, tool, shape, tab }`.
+- IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
+  of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
+  MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
+- Keys start with `fontcraft.` so apps on the same web address do not mix.
+  Every storage call is wrapped in try/catch: with storage off, the app still
+  works in memory and says so after an import.
+- On start, the saved project loads and `font.source` reconnects from
+  IndexedDB. If the bytes are missing (another browser, cleared site data) the
+  overlay still opens and the Source font block explains how to reconnect by
+  importing the same file again.
+- Planned: `fontcraft.recent.v1`; cache-size readout and cleanup for `sources`.
 
 ## Run and check
 
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    node --check js/model.js && node --check js/app.js
-    npm test                         # node --test: 20 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/craft-fonts.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 44 tests
+
+Optional external check of an exported file (fontTools):
+
+    PYTHONPATH=/tmp/ft python3 /tmp/verify_ft.py out.ttf   # table list + bounds
 
 ## How to ship a build
 
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html`.
+   `?v=` mark in `index.html` (currently `?v=3`).
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -135,34 +184,34 @@ root git is a different repo: never stage or commit FontCraft there.
 | Build | Commit | What changed |
 | --- | --- | --- |
 | 1 | `3ac00a4` | Project start: repo, docs, short plan, font model, PressCraft-base studio shell |
-| 2 | this build | Drawing tools (select, pen with curve handles, rectangle/ellipse, eraser), undo/redo, autosave, Save/Open `.fontcraft.json`, + Character, outline and side-bearing readout, shape helpers in the model; TTF export plan in `docs/TTF-PLAN.md` |
+| 2 | `b90577f` | Drawing tools (select, pen with curve handles, rectangle/ellipse, eraser), undo/redo, autosave, Save/Open `.fontcraft.json`, + Character, outline and side-bearing readout, shape helpers in the model |
+| docs | `b6d1d63` | ABDCraft base confirmed as `storytold/fontcraft` (revision 3): SPEC §2 shared parts, TTF plan designer/licence records |
+| 3 | this build | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
 
 ## Docs index
 
 - [README.md](../README.md) — what FontCraft is, what works, how to run and check.
 - [SPEC.md](SPEC.md) — product spec and the short plan for the offline font studio.
-- [TTF-PLAN.md](TTF-PLAN.md) — the `.ttf` export plan for Build 3.
+- [TTF-PLAN.md](TTF-PLAN.md) — TrueType export and font import notes, as built in Build 3.
 - [HANDOFF.md](HANDOFF.md) — this file.
-- [API-MAP.md](API-MAP.md) — the model's exports and the planned bridge.
+- [API-MAP.md](API-MAP.md) — module exports and browser storage.
 
 ## Next steps
 
-1. **Build 3:** write `js/ttf.js` and `test/ttf.test.js` from
-   [TTF-PLAN.md](TTF-PLAN.md) (ten tables, checksums, format 4 `cmap`,
-   `FontFace` check, Reverse outline button), wire the TTF button in Export.
-2. **Build 4:** `.woff` (zlib via `CompressionStream('deflate')`), then
-   `.woff2` (Brotli — choose an encoder); spacing and kerning tools.
-3. **ABDCraft base — done (Dec 23):** the user pointed to
-   `storytold/fontcraft`. Read it and recorded the shared parts in SPEC §2. No
-   code to take (it is Rust/egui desktop code). The Export text for Build 3
-   should name the Craft Fonts store as the place to put the `.ttf`.
-4. **Build 5:** preview specimen, import an existing font, `craft-fonts`
-   package.
+1. **Build 4:** `.woff` (zlib via `CompressionStream('deflate')`) and
+   `.woff2` (choose a Brotli encoder); spacing and kerning tools (`kern` or
+   `GPOS` in the export); name the Craft Fonts store in the export text.
+2. **Build 5:** preview specimen, send a finished font to `craft-fonts`
+   (zip download the user uploads, or a commit), start screen and starter
+   sets, shortcuts, `AGENTS.md`.
+3. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`/`.woff`; a
+   cache-size readout for the `sources` store; moving `craft-fonts` to a newer
+   commit (edit `js/craft-fonts.js` and the catalog test).
 
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state.
+2. Run `npm test` in `apps/fontcraft` to see the starting state (44 tests).
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.
 5. Keep the page working by double-click (`file://`): classic scripts, no

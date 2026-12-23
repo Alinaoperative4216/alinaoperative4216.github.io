@@ -1,0 +1,235 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Model = require('../js/model.js');
+const TTF = require('../js/ttf.js');
+const Sfnt = require('../js/sfnt.js');
+
+const TAGS = ['OS/2', 'cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp', 'name', 'post'];
+
+function readDirectory(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const num = view.getUint16(4, false);
+  const tables = {};
+  const order = [];
+  for (let i = 0; i < num; i++) {
+    const r = 12 + 16 * i;
+    const tag = String.fromCharCode(bytes[r], bytes[r + 1], bytes[r + 2], bytes[r + 3]);
+    order.push(tag);
+    tables[tag] = {
+      checksum: view.getUint32(r + 4, false),
+      offset: view.getUint32(r + 8, false),
+      length: view.getUint32(r + 12, false)
+    };
+  }
+  return { num, tables, order };
+}
+
+function wordSum(bytes, skipAt) {
+  let sum = 0;
+  for (let i = 0; i < bytes.length; i += 4) {
+    const w = ((bytes[i] << 24) | ((bytes[i + 1] || 0) << 16) | ((bytes[i + 2] || 0) << 8) | (bytes[i + 3] || 0)) >>> 0;
+    sum = (sum + (i === skipAt ? 0 : w)) >>> 0;
+  }
+  return sum >>> 0;
+}
+
+function sampleFont() {
+  const font = Model.createFont({ family: 'Craft Sample', style: 'Bold' });
+  font.designer = 'A. Designer';
+  font.licence = 'SIL Open Font License, Version 1.1';
+  Model.setAdvance(font, 65, 720);
+  const A = Model.glyphFor(font, 65);
+  A.contours.push(Model.rectangleContour(60, 0, 540, 700));
+  A.contours.push(Model.ellipseContour(300, 300, 80, 120));
+  Model.glyphFor(font, 66).contours.push([
+    { x: 50, y: 0, on: true }, { x: 300, y: 650, on: false }, { x: 500, y: 0, on: true }
+  ]);
+  return font;
+}
+
+test('TTF container: 10 sorted tables, aligned, checksums, whole-file checksum', () => {
+  const bytes = TTF.buildTTF(sampleFont(), { now: new Date(0) });
+  const dir = readDirectory(bytes);
+  assert.equal(dir.num, 10);
+  assert.deepEqual(dir.order.slice().sort(), TAGS);
+  assert.deepEqual(dir.order, TAGS.slice().sort(), 'directory is sorted by tag');
+  for (const tag of dir.order) {
+    const t = dir.tables[tag];
+    assert.equal(t.offset % 4, 0, tag + ' offset is 4-byte aligned');
+    assert.ok(t.offset + t.length <= bytes.length, tag + ' fits in the file');
+    const data = bytes.subarray(t.offset, t.offset + t.length);
+    if (tag === 'head') {
+      const zeroed = data.slice();
+      zeroed[8] = zeroed[9] = zeroed[10] = zeroed[11] = 0;
+      assert.equal(TTF.tableChecksum(zeroed), t.checksum, 'head checksum is with checkSumAdjustment = 0');
+    } else {
+      assert.equal(TTF.tableChecksum(data), t.checksum, tag + ' checksum');
+    }
+  }
+  assert.equal(wordSum(bytes, -1), 0xB1B0AFBA);
+});
+
+test('TTF head, hhea, maxp and post read back with the model values', () => {
+  const font = sampleFont();
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const parsed = Sfnt.parse(bytes);
+  assert.equal(parsed.unitsPerEm, 1000);
+  assert.equal(parsed.ascender, font.ascender);
+  assert.equal(parsed.descender, font.descender);
+  assert.equal(parsed.glyphCount, 1 + Object.values(font.glyphs).filter((g) => g.cp !== null).length);
+  assert.equal(parsed.family, 'Craft Sample');
+  assert.equal(parsed.style, 'Bold');
+  assert.equal(parsed.designer, 'A. Designer');
+  assert.ok(parsed.licence.startsWith('SIL Open Font License'));
+  assert.equal(parsed.bold, true);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const head = readDirectory(bytes).tables.head;
+  assert.equal(view.getUint32(head.offset + 12, false), 0x5F0F3CF5, 'magic number');
+  assert.equal(view.getInt16(head.offset + 50, false), 1, 'long loca');
+  assert.equal(view.getUint32(head.offset + 24, false), 2082844800, 'created = 1970-01-01 in 1904 seconds');
+  assert.equal(view.getUint32(head.offset + 32, false), 2082844800, 'modified');
+  const post = readDirectory(bytes).tables.post;
+  assert.equal(view.getUint32(post.offset, false), 0x00030000, 'post 3.0');
+  const maxp = readDirectory(bytes).tables.maxp;
+  assert.equal(view.getUint32(maxp.offset, false), 0x00010000);
+});
+
+test('TTF round trip: advances, cmap, empty glyphs, contours and curves', () => {
+  const font = sampleFont();
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const back = Sfnt.parse(bytes);
+  assert.equal(back.gidForCp(32) > 0, true, 'space is mapped');
+  assert.equal(back.advance(back.gidForCp(32)), 300);
+  assert.equal(back.contours(back.gidForCp(32)).length, 0, 'space has no outline');
+  assert.equal(back.gidForCp(0x4E00), 0, 'unmapped codepoint -> .notdef');
+  const gidA = back.gidForCp(65);
+  assert.equal(back.advance(gidA), 720);
+  const A = Model.glyphFor(font, 65);
+  assert.deepEqual(back.contours(gidA), A.contours);
+  assert.deepEqual(back.glyphHeader(gidA).xMin, Model.glyphBounds(A).xMin);
+  const gidB = back.gidForCp(66);
+  assert.deepEqual(back.contours(gidB), [Model.glyphFor(font, 66).contours[0]]);
+  // loca is non-decreasing
+  const loca = readDirectory(bytes).tables.loca;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let prev = 0;
+  for (let i = 0; i <= back.glyphCount; i++) {
+    const v = view.getUint32(loca.offset + 4 * i, false);
+    assert.ok(v >= prev);
+    prev = v;
+  }
+});
+
+test('TTF export is deterministic with a fixed time and does not change the font', () => {
+  const font = sampleFont();
+  const before = JSON.stringify(font);
+  const a = TTF.buildTTF(font, { now: new Date(0) });
+  const b = TTF.buildTTF(font, { now: new Date(0) });
+  assert.deepEqual(Array.from(a), Array.from(b));
+  assert.equal(JSON.stringify(font), before);
+});
+
+test('TTF export: single counter-clockwise contour is reversed, clockwise is kept', () => {
+  const font = Model.createFont();
+  const ccw = [{ x: 100, y: 100, on: true }, { x: 400, y: 100, on: true }, { x: 100, y: 500, on: true }];
+  const B = Model.glyphFor(font, 66);
+  B.contours.push(ccw);
+  assert.ok(TTF.signedArea(B.contours[0]) > 0);
+  const C = Model.glyphFor(font, 67);
+  C.contours.push(Model.rectangleContour(0, 0, 100, 100));
+  // Two contours: no automatic reversal (a hole must stay as drawn).
+  const D = Model.glyphFor(font, 68);
+  D.contours.push(ccw);
+  D.contours.push(Model.rectangleContour(150, 150, 200, 200));
+  const back = Sfnt.parse(TTF.buildTTF(font, { now: new Date(0) }));
+  assert.ok(TTF.signedArea(back.contours(back.gidForCp(66))[0]) < 0, 'B is now clockwise');
+  assert.ok(TTF.signedArea(back.contours(back.gidForCp(67))[0]) < 0, 'C stays clockwise');
+  assert.ok(TTF.signedArea(back.contours(back.gidForCp(68))[0]) > 0, 'D keeps both directions');
+});
+
+test('TTF names: long family is cut, postscript name is ASCII, empty designer/licence are left out', () => {
+  const font = Model.createFont({ family: 'A very long family name that goes past the sixty-four character limit of the name table for sure', style: 'Italic' });
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const back = Sfnt.parse(bytes);
+  assert.ok(back.family.length >= 60 && back.family.length <= 64, 'long family cut to 64: ' + back.family.length);
+  assert.match(back.postScriptName, /^[A-Za-z0-9]+$/);
+  assert.ok(back.postScriptName.length <= 63);
+  assert.equal(back.designer, '');
+  assert.equal(back.licence, '');
+  assert.equal(back.italic, true);
+});
+
+test('TTF cmap: format 4 for a small font, format 12 when a codepoint is above the BMP', () => {
+  const small = Model.createFont();
+  const smallBack = Sfnt.parse(TTF.buildTTF(small, { now: new Date(0) }));
+  assert.equal(smallBack.cmap.format, 4);
+  const font = Model.createFont();
+  const emoji = Model.addGlyph(font, 0x1F600);
+  emoji.contours.push(Model.rectangleContour(0, 0, 500, 500));
+  const back = Sfnt.parse(TTF.buildTTF(font, { now: new Date(0) }));
+  assert.equal(back.cmap.format, 12);
+  assert.equal(back.gidForCp(0x1F600), back.glyphCount - 1);
+  assert.deepEqual(back.contours(back.gidForCp(0x1F600))[0], Model.rectangleContour(0, 0, 500, 500));
+  assert.ok(back.gidForCp(65) > 0, 'BMP glyphs still mapped');
+});
+
+test('TTF long format 4 is dropped, format 12 carries a big scattered map', () => {
+  // 9000 scattered BMP codepoints -> more segments than format 4's 16-bit length can hold.
+  const font = { format: 'fontcraft.font', family: 'Big Map', style: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, capHeight: 700, xHeight: 500, glyphs: {} };
+  for (let i = 0; i < 9000; i++) {
+    const cp = 0x0100 + i * 2;
+    font.glyphs['u' + cp] = { name: 'u' + cp, cp: cp, advance: 600, contours: [] };
+  }
+  const back = Sfnt.parse(TTF.buildTTF(font, { now: new Date(0) }));
+  assert.equal(back.glyphCount, 9001, '.notdef plus the 9000 glyphs');
+  assert.equal(back.cmap.format, 12, 'format 12 only');
+  assert.equal(back.cmap.codepoints.length, 9000);
+  assert.equal(back.gidForCp(0x0100 + 8999 * 2), 9000);
+});
+
+test('TTF: an empty font still builds', () => {
+  const font = { format: 'fontcraft.font', family: 'Blank', style: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, capHeight: 700, xHeight: 500, glyphs: { notdef: Model.createGlyph(null) } };
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const back = Sfnt.parse(bytes);
+  assert.equal(back.glyphCount, 1);
+  assert.equal(back.cmap.codepoints.length, 0);
+});
+
+test('TTF from a source font: keeps glyph order, replaces edited glyphs, adds new ones', () => {
+  const font = sampleFont();
+  const sourceBytes = TTF.buildTTF(font, { now: new Date(0) });
+  const source = Sfnt.parse(sourceBytes);
+  const overlay = Model.cleanFont({
+    format: 'fontcraft.font',
+    family: 'Craft Sample',
+    style: 'Bold',
+    designer: 'A. Designer',
+    licence: 'OFL',
+    unitsPerEm: 1000,
+    ascender: font.ascender,
+    descender: font.descender,
+    capHeight: font.capHeight,
+    xHeight: font.xHeight,
+    glyphs: {},
+    source: { key: source.key, file: 'CraftSample.ttf', format: 'truetype', glyphs: source.glyphCount }
+  });
+  const gidA = source.gidForCp(65);
+  const A = Object.assign(Model.createGlyph(65, source.advance(gidA)), { contours: source.contours(gidA) });
+  A.contours[0][0].x += 40;
+  A.advance = 700;
+  overlay.glyphs[A.name] = A;
+  const snow = Model.createGlyph(0x2603, 800);
+  snow.contours.push(Model.rectangleContour(10, 0, 400, 400));
+  overlay.glyphs[snow.name] = snow;
+  const bytes = TTF.buildTTF(overlay, { source, now: new Date(0) });
+  const back = Sfnt.parse(bytes);
+  assert.equal(back.glyphCount, source.glyphCount + 1);
+  assert.equal(back.gidForCp(65), gidA, 'edited glyph keeps its glyph index');
+  assert.equal(back.advance(gidA), 700);
+  assert.deepEqual(back.contours(gidA), A.contours);
+  assert.deepEqual(back.contours(back.gidForCp(66)), source.contours(source.gidForCp(66)), 'other glyphs are unchanged');
+  assert.equal(back.gidForCp(0x2603), source.glyphCount, 'new glyph is appended');
+  assert.deepEqual(back.contours(back.gidForCp(0x2603))[0], snow.contours[0]);
+  assert.equal(back.unitsPerEm, 1000);
+  assert.equal(back.licence, 'OFL');
+});

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FontCraft — font studio</title>
-<meta name="description" content="FontCraft is an offline font studio in the browser: draw letters, set spacing and export real .ttf and .woff2 fonts.">
+<meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=2">
+<link rel="stylesheet" href="css/fontcraft.css?v=3">
 </head>
 <body>
 <div class="app" id="app">
@@ -24,7 +24,7 @@
       <button class="btn" type="button" id="undo-btn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
       <button class="btn" type="button" id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
       <button class="btn" type="button" id="new-btn" title="Start a new blank font">New</button>
-      <button class="btn" type="button" id="open-btn" title="Open a .fontcraft.json project">Open…</button>
+      <button class="btn" type="button" id="open-btn" title="Open a .fontcraft.json project or a TTF/OTF font file">Open…</button>
       <button class="btn" type="button" id="save-btn" title="Save the project as a .fontcraft.json file (Ctrl+S)">Save</button>
       <span class="pill" title="The project stays in this browser">Offline</span>
       <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"></span></span>
@@ -36,6 +36,11 @@
       <span class="ribbon-label">Characters</span>
       <button class="btn" type="button" id="add-char-btn" title="Add a character to the font">+ Character</button>
       <button class="btn" type="button" disabled title="Import a picture to trace comes later">Import picture…</button>
+    </div>
+    <div class="ribbon-group">
+      <span class="ribbon-label">Font</span>
+      <button class="btn" type="button" id="import-font-btn" title="Open a .ttf or .otf font for editing in vector mode">Import font…</button>
+      <button class="btn" type="button" id="craft-tab-btn" title="Fonts used by the other Craft apps">Craft Fonts</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Draw</span>
@@ -50,17 +55,22 @@
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Export</span>
-      <button class="btn" type="button" disabled title="TrueType export comes in Build 3">TTF</button>
-      <button class="btn" type="button" disabled title="WOFF2 export comes in Build 4">WOFF2</button>
+      <button class="btn" type="button" id="export-ttf-btn" title="Write a TrueType (.ttf) font from this project and check that the browser loads it">TTF</button>
+      <button class="btn" type="button" disabled title="WOFF2 export comes later">WOFF2</button>
     </div>
   </nav>
 
   <main class="work">
-    <aside class="side left" id="left" aria-label="Characters">
+    <aside class="side left" id="left" aria-label="Characters and fonts">
       <div class="tabs" role="tablist" aria-label="Library">
-        <button class="tab" role="tab" aria-selected="true" type="button">Characters</button>
+        <button class="tab" role="tab" id="tab-characters" data-tab="characters" aria-selected="true" aria-controls="glyph-grid" type="button">Characters</button>
+        <button class="tab" role="tab" id="tab-craft" data-tab="craft" aria-selected="false" aria-controls="craft-panel" type="button">Craft Fonts</button>
       </div>
-      <div class="tabbody" id="glyph-grid"></div>
+      <div class="search-wrap" id="search-wrap">
+        <input class="search" id="glyph-search" type="search" placeholder="Find a character or U+0041" aria-label="Find a character" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="tabbody" id="glyph-grid" role="tabpanel" aria-labelledby="tab-characters"></div>
+      <div class="tabbody" id="craft-panel" role="tabpanel" aria-labelledby="tab-craft" hidden></div>
     </aside>
 
     <section class="desk" id="desk" aria-label="Glyph canvas">
@@ -79,32 +89,49 @@
         <label class="field"><span>Character</span><output id="insp-char">A</output></label>
         <label class="field"><span>Codepoint</span><output id="insp-cp">U+0041</output></label>
         <label class="field"><span>Glyph name</span><output id="insp-name">A</output></label>
-        <label class="field"><span>Advance width</span><input id="insp-advance" type="number" min="0" max="4000" step="10" value="600" inputmode="numeric"></label>
+        <label class="field"><span>Advance width</span><input id="insp-advance" type="number" min="0" max="16384" step="10" value="600" inputmode="numeric"></label>
         <label class="field"><span>Outlines</span><output id="insp-shapes">—</output></label>
         <label class="field"><span>Side bearings</span><output id="insp-bearings">—</output></label>
+        <div class="btn-row">
+          <button class="btn" type="button" id="reverse-btn" title="Reverse the direction of the picked outline, or of the only outline">Reverse outline</button>
+          <button class="btn" type="button" id="merge-btn" title="Remove overlaps with the polygon clipper (curves stay vector)">Remove overlap</button>
+        </div>
       </section>
       <section class="insp-block">
         <h3>Font</h3>
         <label class="field"><span>Family</span><input id="insp-family" type="text" maxlength="64" value="Untitled font"></label>
         <label class="field"><span>Style</span><output id="insp-style">Regular</output></label>
+        <label class="field"><span>Designer</span><input id="insp-designer" type="text" maxlength="80" value=""></label>
+        <label class="field"><span>Licence</span><input id="insp-licence" type="text" maxlength="240" value=""></label>
         <label class="field"><span>Units per em</span><output id="insp-upm">1000</output></label>
         <label class="field"><span>Ascender</span><output id="insp-asc">800</output></label>
         <label class="field"><span>Cap height</span><output id="insp-cap">700</output></label>
         <label class="field"><span>x-height</span><output id="insp-x">500</output></label>
         <label class="field"><span>Descender</span><output id="insp-desc">−200</output></label>
       </section>
-      <p class="hint">Autosave keeps this font in this browser. <b>Save</b> writes a <code>.fontcraft.json</code> file. The plan is in <code>docs/SPEC.md</code>.</p>
+      <section class="insp-block">
+        <h3>Source font</h3>
+        <p class="source-line" id="insp-source">Drawn in FontCraft.</p>
+        <p class="hint" id="source-hint"></p>
+      </section>
+      <p class="hint">Autosave keeps this font in this browser. <b>Save</b> writes a <code>.fontcraft.json</code> file. <b>TTF</b> writes a TrueType font and checks that the browser loads it. The plan is in <code>docs/SPEC.md</code>.</p>
     </aside>
   </main>
 
   <footer class="statusbar" id="status">
     <span id="status-left">Select: click a point and drag to move it. Delete removes the picked point.</span>
     <span class="status-mid">Your font stays in this browser.</span>
-    <span id="status-build">Build 2</span>
+    <span id="status-build">Build 3</span>
   </footer>
 </div>
-<input type="file" id="open-file" accept=".json,.fontcraft.json,application/json" hidden>
-<script src="js/model.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,application/json,font/ttf,font/otf" hidden>
+<input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf,application/octet-stream" hidden>
+<script src="js/model.js?v=3"></script>
+<script src="js/sfnt.js?v=3"></script>
+<script src="js/ttf.js?v=3"></script>
+<script src="js/vendor/craft-polyclip.js?v=3"></script>
+<script src="js/vector.js?v=3"></script>
+<script src="js/craft-fonts.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

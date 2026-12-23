@@ -27,11 +27,14 @@
   const LIMITS = {
     family: 64,
     style: 32,
-    glyphs: 512,
-    contours: 64,
-    nodesPerContour: 512,
-    advance: 4000,
-    coordinate: 4000,
+    designer: 80,
+    licence: 240,
+    glyphs: 1024,
+    contours: 128,
+    nodesPerContour: 2048,
+    advance: 16384,
+    coordinate: 16384,
+    unitsPerEm: { min: 16, max: 16384 },
     kerningPairs: 2048,
     kerningValue: 2000,
     note: 2000
@@ -201,6 +204,8 @@
       version: FORMAT_VERSION,
       family: cleanText(opt.family, LIMITS.family, 'Untitled font'),
       style: cleanText(opt.style, LIMITS.style, 'Regular'),
+      designer: '',
+      licence: '',
       unitsPerEm: UNITS_PER_EM,
       ascender: DEFAULT_METRICS.ascender,
       capHeight: DEFAULT_METRICS.capHeight,
@@ -208,7 +213,8 @@
       descender: DEFAULT_METRICS.descender,
       glyphs: {},
       kerning: [],
-      meta: { note: '' }
+      meta: { note: '' },
+      source: null
     };
     font.glyphs.notdef = createGlyph(null, DEFAULT_ADVANCE);
     for (const group of CHAR_GROUPS) {
@@ -268,21 +274,41 @@
   function cleanFont(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (raw.format !== FORMAT) return null;
+    const upm = clampInt(raw.unitsPerEm, LIMITS.unitsPerEm.min, LIMITS.unitsPerEm.max, UNITS_PER_EM);
+    const metricMax = Math.min(32767, upm * 2);
     const font = {
       format: FORMAT,
       version: FORMAT_VERSION,
       family: cleanText(raw.family, LIMITS.family, 'Untitled font'),
       style: cleanText(raw.style, LIMITS.style, 'Regular'),
-      unitsPerEm: UNITS_PER_EM,
-      ascender: clampInt(raw.ascender, 0, UNITS_PER_EM, DEFAULT_METRICS.ascender),
-      capHeight: clampInt(raw.capHeight, 0, UNITS_PER_EM, DEFAULT_METRICS.capHeight),
-      xHeight: clampInt(raw.xHeight, 0, UNITS_PER_EM, DEFAULT_METRICS.xHeight),
-      descender: clampInt(raw.descender, -UNITS_PER_EM, 0, DEFAULT_METRICS.descender),
+      designer: cleanText(raw.designer, LIMITS.designer, ''),
+      licence: cleanText(raw.licence, LIMITS.licence, ''),
+      unitsPerEm: upm,
+      ascender: clampInt(raw.ascender, 0, metricMax, Math.min(DEFAULT_METRICS.ascender, metricMax)),
+      capHeight: clampInt(raw.capHeight, 0, metricMax, Math.min(DEFAULT_METRICS.capHeight, metricMax)),
+      xHeight: clampInt(raw.xHeight, 0, metricMax, Math.min(DEFAULT_METRICS.xHeight, metricMax)),
+      descender: clampInt(raw.descender, -metricMax, 0, -Math.min(200, upm)),
       glyphs: {},
       kerning: [],
-      meta: { note: '' }
+      meta: { note: '' },
+      source: null
     };
     font.glyphs.notdef = createGlyph(null, DEFAULT_ADVANCE);
+
+    /* An imported font keeps a link to its source file. Only the glyphs the
+     * user opened or changed are stored in the project; the rest stay in the
+     * source font (held by the browser for the session and in IndexedDB). */
+    if (raw.source && typeof raw.source === 'object' && !Array.isArray(raw.source)) {
+      const key = cleanText(raw.source.key, 120, '');
+      if (key) {
+        font.source = {
+          key: key,
+          file: cleanText(raw.source.file, 120, ''),
+          format: raw.source.format === 'cff' ? 'cff' : 'truetype',
+          glyphs: clampInt(raw.source.glyphs, 1, 1000000, 0)
+        };
+      }
+    }
 
     const source = raw.glyphs && typeof raw.glyphs === 'object' && !Array.isArray(raw.glyphs) ? raw.glyphs : {};
     for (const value of Object.values(source)) {

@@ -110,7 +110,7 @@ test('cleanFont keeps the project shape and clamps bad numbers', () => {
   const font = Model.cleanFont(raw);
   assert.equal(font.family, 'My   Font');
   assert.equal(font.style, 'Regular');
-  assert.equal(font.ascender, 1000);
+  assert.equal(font.ascender, 2000);
   assert.equal(font.capHeight, 0);
   assert.equal(font.xHeight, 500);
   assert.equal(font.descender, 0);
@@ -249,6 +249,46 @@ test('cleanFont drops empty contours and keeps the drawn contours in order', () 
   const again = Model.glyphFor(clean, 65);
   assert.equal(again.contours.length, 2);
   assert.equal(Model.glyphBounds(again).xMax, 300);
+});
+
+test('cleanFont keeps a native unitsPerEm and metrics for an imported font', () => {
+  const font = Model.cleanFont({
+    format: 'fontcraft.font',
+    family: 'BIZ UDPGothic',
+    style: 'Regular',
+    designer: 'Morisawa',
+    licence: 'SIL Open Font License, Version 1.1',
+    unitsPerEm: 2048,
+    ascender: 1802,
+    descender: -246,
+    capHeight: 1567,
+    xHeight: 1108,
+    glyphs: {},
+    source: { key: 'abc123', file: 'BIZUDPGothic-Regular.ttf', format: 'truetype', glyphs: 13932 }
+  });
+  assert.equal(font.unitsPerEm, 2048);
+  assert.equal(font.ascender, 1802);
+  assert.equal(font.descender, -246);
+  assert.equal(font.capHeight, 1567);
+  assert.equal(font.xHeight, 1108);
+  assert.equal(font.designer, 'Morisawa');
+  assert.equal(font.licence, 'SIL Open Font License, Version 1.1');
+  assert.deepEqual(font.source, { key: 'abc123', file: 'BIZUDPGothic-Regular.ttf', format: 'truetype', glyphs: 13932 });
+  const bad = Model.cleanFont({ format: 'fontcraft.font', unitsPerEm: 99999, glyphs: {} });
+  assert.equal(bad.unitsPerEm, 16384);
+  assert.equal(Model.cleanFont({ format: 'fontcraft.font', glyphs: {}, source: { key: '' } }).source, null);
+  assert.equal(Model.cleanFont({ format: 'fontcraft.font', glyphs: {}, source: 'x' }).source, null);
+});
+
+test('serializeFont round-trips designer, licence and the source link', () => {
+  const font = Model.createFont({ family: 'Craft Serif' });
+  font.designer = 'A Designer';
+  font.licence = 'OFL-1.1';
+  font.source = { key: 'k1', file: 'Source.ttf', format: 'truetype', glyphs: 10 };
+  const back = Model.parseFont(Model.serializeFont(font));
+  assert.equal(back.designer, 'A Designer');
+  assert.equal(back.licence, 'OFL-1.1');
+  assert.deepEqual(back.source, { key: 'k1', file: 'Source.ttf', format: 'truetype', glyphs: 10 });
 });
 
 test('parseFont returns null for broken or foreign text', () => {
