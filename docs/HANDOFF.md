@@ -746,7 +746,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 9 | `071c595` | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
 | docs | `a9921b4` | Build 9 commit recorded in the build history |
 | docs | `163d197` | Build 9 checks added to the build history |
-| 10 | PENDING | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
+| 10 | `9f2bb53` | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
 
 ## Docs index
 
