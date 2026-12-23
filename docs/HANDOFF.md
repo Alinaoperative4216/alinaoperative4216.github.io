@@ -313,6 +313,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `b6d1d63` | ABDCraft base confirmed as `storytold/fontcraft` (revision 3): SPEC §2 shared parts, TTF plan designer/licence records |
 | 3 | `c93c445` | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
 | 4 | `ce77ae4` | Desktop chrome: menu bar (File, Edit, View, Tools, Help); ribbon undo/redo arrows; status line under the ribbon; bottom bar with glyph readout and scale (zoom, Fit); canvas zoom and pan (`js/view.js`); Keyboard shortcuts and About dialogs; `build.json` gains `build` 4 |
+| 5 | `260889c` | Image and curve tools from VectorCraft (`storytold/vectorcraft` at `3410d10`): picture guide, Image Trace with the six Black and White presets (`js/trace.js`), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder Subtract / Intersect / Exclude, Flip H/V, Rotate 90° (`js/curve.js`, `js/vector.js`). Glyph tools from ABDCraft (`storytold/fontcraft` at `8822ac9`): cell size slider, cell copy menu, Preview dialog with Tester, Waterfall and Compare. Tests 70; `build.json` revision 6, build 5 |
 
 ## Docs index
 
