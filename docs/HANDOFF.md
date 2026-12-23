@@ -692,3 +692,4 @@ root git is a different repo: never stage or commit FontCraft there.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.
 5. Keep the page working by double-click (`file://`): classic scripts, no
    ES modules in `index.html`.
+| docs | `a9921b4` | Build 9 row and the Build 9 checks added to the build history |
