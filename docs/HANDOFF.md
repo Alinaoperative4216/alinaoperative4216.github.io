@@ -654,6 +654,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `968b856` | Build 7 row and the Build 7 checks added to the build history |
 | docs | `32295fc` | Build 8 commit recorded in the build history |
 | 9 | `071c595` | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
+| docs | `a9921b4` | Build 9 commit recorded in the build history |
+| docs | `163d197` | Build 9 checks added to the build history |
 
 ## Docs index
 
@@ -692,4 +694,3 @@ root git is a different repo: never stage or commit FontCraft there.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.
 5. Keep the page working by double-click (`file://`): classic scripts, no
    ES modules in `index.html`.
-| docs | `a9921b4` | Build 9 row and the Build 9 checks added to the build history |
