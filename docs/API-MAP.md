@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 11).
+Last update: December 23, 2026 (Build 12).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -26,12 +26,15 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/clean.js` | `window.FontCraftClean` | `require('./js/clean.js')` |
 | `js/snap.js` | `window.FontCraftSnap` | `require('./js/snap.js')` |
 | `js/langs.js` | `window.FontCraftLangs` | `require('./js/langs.js')` |
+| `js/palette.js` | `window.FontCraftPalette` | `require('./js/palette.js')` |
+| `js/specimen.js` | `window.FontCraftSpecimen` | `require('./js/specimen.js')` |
+| `js/style.js` | `window.FontCraftStyle` | `require('./js/style.js')` |
 | `js/vendor/brotli-encode.js` | `window.FontCraftBrotli`, `window.FontCraftBrotliDecode` (browser only) | — |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
-starter, send, fontlib, clean, app.
+starter, send, fontlib, clean, snap, langs, palette, specimen, style, app.
 
 ## `js/model.js`
 
@@ -551,6 +554,73 @@ Language coverage (Build 11, from Shift's Languages section). Browser global
   an array or Set of code points; `have` and `missing` are sorted code point
   lists; `list` is `[{ cp, have }]` in code point order.
 
+## `js/palette.js`
+
+Command palette rules (Build 12, from ZFontManager's command palette). Browser
+global `window.FontCraftPalette`; Node `require('./js/palette.js')`.
+
+- `build(menus, themes)` → `[{ cmd, label, menu, keys, hint, need }]`: one
+  entry for each menu item with a `cmd` (separators skipped) and one per theme
+  as `theme:<id>`, labelled `Theme: <name>` in menu `Appearance`.
+- `filter(items, query)` → new array. An empty query returns a copy of the
+  list. Every word of the query must match, case-insensitive, against the
+  label, menu, hint or shortcut. Score per word: 5 exact label, 4 label start,
+  3 start of a word in the label, 2 inside the label, 1 in the menu, hint or
+  shortcut. Higher totals come first; equal scores keep the list order.
+- `step(list, active, delta)` → next index moving by +1 or -1 with wrap,
+  skipping entries with `disabled: true`; `active` may be -1 (nothing picked
+  yet); -1 when no entry can be picked.
+
+## `js/specimen.js`
+
+Specimen sheet layout (Build 12, from ZFontManager's Export specimen).
+Browser global `window.FontCraftSpecimen`; Node
+`require('./js/specimen.js')`. No DOM and no canvas: the app draws the rows on
+a canvas and saves the PNG.
+
+- `WIDTH` 1200, `MARGIN` 72, `SIZES` `[14, 20, 28, 38, 52, 72, 100]`,
+  `DEFAULT_SAMPLE` `'Handgloves'`, `MAX_SAMPLE` 60.
+- `cleanSample(text, caps)` → single spaces, fallback `Handgloves`, capitals
+  when `caps`, at most 60 characters.
+- `fileName(family, style)` → `<family>-<style>-specimen.png` in lower case
+  with dashes; `Regular` is left out; `font-specimen.png` when empty.
+- `alphaGroups(cps)` → `{ upper, lower, digits, punct, extra }`: A–Z, a–z,
+  0–9, the punctuation and symbols of PUNCT that the font has (in PUNCT
+  order), then the other printable characters (>= U+00A0) in code point order
+  (up to 120). `cps` is an array or a Set.
+- `wrap(text, px, face, weight, maxW, measure)` → lines; breaks at spaces and
+  between characters when a word is wider than a line.
+- `sheet(info)` → `{ width, height, name, rows, rules, sample, sizes }`.
+  `info` = `{ family, style, designer, licence, unitsPerEm, glyphCount, cps,
+  sample, caps, measure }`; `measure(text, px, face, weight)` gives widths in
+  pixels (`'font'` = the font shown, `'ui'` = labels); without it widths are
+  estimated. A row is `{ kind, text, x, y, px, face, weight, color }`
+  (baseline `y` from the top; `color` is `'fg'` or `'muted'`); kinds: `title`,
+  `meta`, `credit`, `alphabet`, `size`, `sample`, `footer`. A rule is
+  `{ x, y, w }`.
+
+## `js/style.js`
+
+Appearance helpers (Build 12, from ZFontManager's theme editor). Browser
+global `window.FontCraftStyle`; Node `require('./js/style.js')`.
+
+- `ACCENTS` — six accent presets: `#c2185b`, `#2563eb`, `#15803d`, `#b45309`,
+  `#7c3aed`, `#0f766e`.
+- `UI_FONTS` — `[{ id, name, stack }]`: `default` (empty stack, the stylesheet
+  default), `serif` (Georgia, Times New Roman, serif), `mono` (ui-monospace,
+  SFMono-Regular, Menlo, Consolas, monospace).
+- `cleanHex(value)` → `'#rrggbb'` lower case from `#abc`, `abc`, `#AABBCC`;
+  null for anything else.
+- `luminance(hex)` → relative luminance 0..1 (0 for a bad value).
+- `contrastInk(hex)` → `'#161412'` on an accent with luminance above 0.45,
+  else `'#ffffff'`.
+- `soft(hex, dark)` → the accent with alpha `26` (dark theme) or `1f` (light
+  theme); null for a bad value.
+- `appearanceFrom(raw)` → `{ accent: null | '#rrggbb', font: 'default' |
+  'serif' | 'mono' }`; bad values fall back to null and `'default'`.
+- `fontStack(id)` → the CSS font stack of an interface font; `''` for default
+  or an unknown id.
+
 ## `js/app.js` and browser storage
 
 The studio keeps its state inside its own closure (no public bridge yet).
@@ -562,6 +632,7 @@ Keys and stores:
 | localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`) |
 | localStorage `fontcraft.library.v1` | Library source: `{ source: 'auto' | 'custom', url }` (Build 9) |
 | localStorage `fontcraft.theme.v1` | Colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark` (Build 11) |
+| localStorage `fontcraft.appearance.v1` | Accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12) |
 | IndexedDB `fontcraft` → object store `sources` | `key → Uint8Array` of each imported source font |
 
 Every storage call is wrapped in try/catch. On start the app loads the saved
@@ -571,7 +642,7 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–11: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–12: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
@@ -584,6 +655,15 @@ dialogs and follow the project (each command and each Fix is one `mutate`
 step). Build 11 adds `fontcraft.theme.v1` (the Appearance theme; System is
 saved as `system` and follows `prefers-color-scheme`). The Copy outline
 clipboard (`state.clipboard`), the picked language (`langPicked`), the snap
-guides and the open theme or language dialog stay in memory. The start
-screen opens when `fontcraft.project.v1` is missing on load and adds no key
-of its own.
+guides and the open theme or language dialog stay in memory. Build 12 adds
+`fontcraft.appearance.v1` (the accent colour override, `null` for the theme
+accent, and the interface font id). The accent overrides are inline CSS
+variables on `<html>` set by `applyAppearance` from `applyTheme`; the canvas
+reads `--accent` through `theme()`. The palette rows (`palette`), the specimen
+sheet (`specimen`: sheet name, ready mark and note) and the character map
+(`charmap`: shown count and size) stay in memory. The specimen and character
+map build a `FontFace` from the project with `TTF.buildTTF` (families
+`FontCraftSpecimen<N>` and `FontCraftCharMap<N>`, the shared counter
+`projectFace`), added to `document.fonts` and deleted when the dialog closes.
+The start screen opens when `fontcraft.project.v1` is missing on load and
+adds no key of its own.

@@ -11,7 +11,10 @@ Cleanup glyph, Correct direction, Validate font) live in `js/clean.js` and
 work offline. The Shift-style studio tools (Build 11: Snap to metrics and
 points, Handle angle and length, Outlines list, Copy / Paste outline,
 Languages, Appearance themes) live in `js/snap.js`, `js/langs.js`,
-`js/curve.js` and `js/app.js`.
+`js/curve.js` and `js/app.js`. The font manager studio tools (Build 12, from
+ZFontManager: command palette, specimen sheet PNG export, character map, and
+accent colour and interface font) live in `js/palette.js`, `js/specimen.js`,
+`js/style.js` and `js/app.js`.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -54,6 +57,7 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
              js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js \
+             js/palette.js js/specimen.js js/style.js \
              js/view.js js/woff.js \
              js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
@@ -68,6 +72,7 @@ try the flow; in your report say what you checked and what you did not.
 - localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, trace`)
 - localStorage `fontcraft.library.v1` — library source: `{ source: 'auto' | 'custom', url }`
 - localStorage `fontcraft.theme.v1` — colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`
+- localStorage `fontcraft.appearance.v1` — accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12)
 - IndexedDB `fontcraft` → object store `sources` — imported source font bytes
 
 ## Ship

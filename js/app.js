@@ -45,6 +45,9 @@
   const Clean = window.FontCraftClean;
   const Snap = window.FontCraftSnap;
   const Langs = window.FontCraftLangs;
+  const Palette = window.FontCraftPalette;
+  const Specimen = window.FontCraftSpecimen;
+  const Style = window.FontCraftStyle;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -60,6 +63,7 @@
   const UI_KEY = 'fontcraft.ui.v1';
   const LIBRARY_KEY = 'fontcraft.library.v1';
   const THEME_KEY = 'fontcraft.theme.v1';
+  const APPEARANCE_KEY = 'fontcraft.appearance.v1'; // Build 12: accent colour and interface font
   /* Build 11: colour themes, after Shift's Settings › Appearance. */
   const THEMES = [
     { id: 'system', name: 'System', note: 'Follow the light or dark setting of this computer' },
@@ -114,6 +118,7 @@
     tracePreview: null, // { cp, contours } shown dashed until Trace or a setting change
     clipboard: null, // copied outlines for Paste outline (this session)
     theme: 'system', // colour theme: system, light, dark, solarized, dracula, nord, gruvbox, one-dark
+    appearance: { accent: null, font: 'default' }, // Build 12: accent override and interface font (ZFontManager theme editor)
     build: null
   };
 
@@ -134,6 +139,11 @@
   let cellMenuCp = null;
   let snapGuides = null; // { guideX, guideY } shown while a point snaps (this drag)
   let langPicked = 'en'; // picked language in the Languages dialog
+  // Build 12: command palette, specimen sheet and character map (ZFontManager studio tools).
+  const palette = { shown: [], active: -1 }; // the filtered entries and the picked row
+  const specimen = { face: null, family: '', loading: false, name: '', ready: false, note: '' };
+  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, note: '' };
+  const CM_STEP = 240;
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
     text: null, size: 36, align: 'left', guides: false, tab: 'tester', loading: false
@@ -393,6 +403,7 @@
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
         { label: 'Font library…', cmd: 'library', hint: 'Fonts and emoji packs from FontLib (RipperHybrid/FontCraft): previews, downloads and import' },
         { sep: true },
+        { label: 'Export specimen…', cmd: 'specimen', hint: 'Save a specimen sheet PNG: the alphabet, sizes and sample text in this font (ZFontManager Export specimen)' },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
         { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
         { label: 'Export WOFF2', cmd: 'export-woff2', hint: 'Write a WOFF2 web font (.woff2) and check that the browser loads it' },
@@ -440,13 +451,16 @@
     {
       label: 'View',
       items: [
+        { label: 'Command palette…', keys: 'Ctrl+K', cmd: 'palette', hint: 'Type to find and run any command, tool or theme (ZFontManager command palette)' },
+        { label: 'Character map…', cmd: 'charmap', hint: 'Every character in this font, drawn in the font; click to copy (ZFontManager Character map)' },
+        { sep: true },
         { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
         { label: 'Zoom out', keys: 'Ctrl+−', cmd: 'zoom-out' },
         { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
         { sep: true },
         { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
         { label: 'Languages…', cmd: 'languages', hint: 'Language coverage: the characters each language needs, what is missing, and Generate (Shift Languages)' },
-        { label: 'Appearance…', cmd: 'appearance', hint: 'Colour theme: System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox or One Dark' },
+        { label: 'Appearance…', cmd: 'appearance', hint: 'Colour theme, accent colour and interface font: System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox or One Dark' },
         { sep: true },
         { label: 'Characters tab', cmd: 'tab-characters' },
         { label: 'Craft Fonts tab', cmd: 'tab-craft' },
@@ -589,6 +603,9 @@
       case 'flip-v': flipGlyph('v'); break;
       case 'rotate-cw': rotateGlyph(); break;
       case 'preview': openPreview(); break;
+      case 'palette': openPalette(); break;
+      case 'specimen': openSpecimen(); break;
+      case 'charmap': openCharmap(); break;
       case 'languages': openLanguages(); break;
       case 'appearance': openAppearance(); break;
       case 'zoom-in': zoomBy(1); break;
@@ -4417,12 +4434,93 @@
   function applyTheme() {
     const active = state.theme === 'system' ? (systemDark() ? 'dark' : 'light') : state.theme;
     document.documentElement.setAttribute('data-theme', active);
+    applyAppearance(active);
+  }
+
+  /* Build 12: "Make a theme your own", after ZFontManager's theme editor.
+   * The accent colour and the interface font are inline CSS variables on
+   * <html>; they sit on top of the colour theme. Without an accent override
+   * the variables are removed and the theme accent shows again. */
+  function applyAppearance(active) {
+    const root = document.documentElement.style;
+    const accent = Style.cleanHex(state.appearance.accent);
+    const dark = active !== 'light' && active !== 'solarized';
+    if (accent) {
+      root.setProperty('--accent', accent);
+      root.setProperty('--accent-ink', Style.contrastInk(accent));
+      root.setProperty('--accent-soft', Style.soft(accent, dark));
+    } else {
+      root.removeProperty('--accent');
+      root.removeProperty('--accent-ink');
+      root.removeProperty('--accent-soft');
+    }
+    const stack = Style.fontStack(state.appearance.font);
+    if (stack) root.setProperty('--font-ui', stack);
+    else root.removeProperty('--font-ui');
+  }
+
+  function loadAppearance() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(APPEARANCE_KEY) || 'null'); } catch (err) { raw = null; }
+    state.appearance = Style.appearanceFrom(raw);
+  }
+
+  function saveAppearance() {
+    try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify(state.appearance)); } catch (err) { /* storage is off */ }
+  }
+
+  /* Set an accent override (a hex colour), or null for the accent of the
+   * theme. The canvas reads its accent from the stylesheet. */
+  function setAccent(hex) {
+    state.appearance.accent = Style.cleanHex(hex);
+    saveAppearance();
+    applyTheme();
+    renderAppearance();
+    drawGlyphCanvas();
+  }
+
+  function setUiFont(id) {
+    state.appearance = Style.appearanceFrom({ accent: state.appearance.accent, font: id });
+    saveAppearance();
+    applyTheme();
+    renderAppearance();
+  }
+
+  /* The accent swatches, the colour picker and the interface font list of
+   * the Appearance dialog. */
+  function renderAppearance() {
+    const host = $('accent-swatches');
+    if (!host) return;
+    const current = Style.cleanHex(state.appearance.accent);
+    host.textContent = '';
+    Style.ACCENTS.forEach(function (hex) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'accent-swatch' + (hex === current ? ' sel' : '');
+      btn.style.background = hex;
+      btn.dataset.accent = hex;
+      btn.title = 'Accent colour ' + hex;
+      btn.setAttribute('aria-label', 'Accent colour ' + hex);
+      btn.setAttribute('aria-pressed', hex === current ? 'true' : 'false');
+      btn.addEventListener('click', function () { setAccent(hex); });
+      host.appendChild(btn);
+    });
+    const picker = $('accent-color');
+    if (picker) {
+      const shown = current || Style.cleanHex(getComputedStyle(document.documentElement).getPropertyValue('--accent')) || Style.ACCENTS[0];
+      picker.value = shown;
+    }
+    const reset = $('accent-reset');
+    if (reset) reset.disabled = !current;
+    const sel = $('ui-font');
+    if (sel) sel.value = state.appearance.font;
   }
 
   function loadTheme() {
     let id = 'system';
     try { id = localStorage.getItem(THEME_KEY) || 'system'; } catch (err) { /* storage is off */ }
     state.theme = themeIdOf(id);
+    loadAppearance();
     applyTheme();
   }
 
@@ -4469,7 +4567,305 @@
 
   function openAppearance() {
     renderThemes();
+    renderAppearance();
     openDialog('theme-dialog');
+  }
+
+  // ---- command palette (Build 12, ZFontManager) ----
+
+  /* The need values of the menu items, for the palette rows: the same rules
+   * as the menu bar uses. */
+  function paletteDisabled(item) {
+    const g = state.font.glyphs[state.picked];
+    const shapes = g ? g.contours.length : 0;
+    switch (item.need) {
+      case 'undo': return past.length === 0;
+      case 'redo': return future.length === 0;
+      case 'selection': return !state.selected;
+      case 'clipboard': return !state.clipboard;
+      case 'multi': return shapes < 2;
+      case 'outline': return shapes < 1;
+      default: return false;
+    }
+  }
+
+  function openPalette() {
+    const input = $('palette-input');
+    input.value = '';
+    renderPalette();
+    openDialog('palette-dialog');
+    input.focus();
+  }
+
+  function renderPalette() {
+    const host = $('palette-list');
+    if (!host) return;
+    const query = $('palette-input').value;
+    const items = Palette.build(MENUS, THEMES).map(function (item) {
+      return {
+        cmd: item.cmd, label: item.label, menu: item.menu, keys: item.keys, hint: item.hint, need: item.need,
+        disabled: paletteDisabled(item)
+      };
+    });
+    palette.shown = Palette.filter(items, query);
+    palette.active = Palette.step(palette.shown, -1, 1);
+    host.textContent = '';
+    if (!palette.shown.length) {
+      const empty = document.createElement('p');
+      empty.className = 'hint palette-empty';
+      empty.textContent = 'No command matches \u201c' + query.trim() + '\u201d.';
+      host.appendChild(empty);
+      return;
+    }
+    palette.shown.forEach(function (item, index) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'palette-row' + (index === palette.active ? ' active' : '') + (item.disabled ? ' off' : '');
+      row.dataset.index = String(index);
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', index === palette.active ? 'true' : 'false');
+      row.disabled = item.disabled;
+      row.title = item.disabled ? item.label + ' (not available now)' : (item.hint || item.label);
+      const label = document.createElement('span');
+      label.className = 'palette-label';
+      label.textContent = item.label;
+      const menu = document.createElement('span');
+      menu.className = 'palette-menu';
+      menu.textContent = item.menu;
+      row.appendChild(label);
+      row.appendChild(menu);
+      if (item.keys) {
+        const keys = document.createElement('span');
+        keys.className = 'palette-keys';
+        keys.textContent = item.keys;
+        row.appendChild(keys);
+      }
+      host.appendChild(row);
+      if (index === palette.active) row.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function movePalette(delta) {
+    if (!palette.shown.length) return;
+    const next = Palette.step(palette.shown, palette.active, delta);
+    if (next < 0 || next === palette.active) return;
+    palette.active = next;
+    $('palette-list').querySelectorAll('.palette-row').forEach(function (row, index) {
+      const on = index === next;
+      row.classList.toggle('active', on);
+      row.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) row.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function runPaletteItem(item) {
+    if (!item) return;
+    if (item.disabled) { flash('\u201c' + item.label + '\u201d is not available now.'); return; }
+    $('palette-dialog').close();
+    if (item.cmd.indexOf('theme:') === 0) setTheme(item.cmd.slice(6));
+    else runCommand(item.cmd);
+  }
+
+  function runPaletteActive() {
+    const item = palette.shown[palette.active];
+    if (item) runPaletteItem(item);
+  }
+
+  // ---- specimen sheet (Build 12, ZFontManager Export specimen) ----
+
+  /* A loaded FontFace from the font in this project (and its source), like
+   * the preview font. label + a count makes every face a new family name. */
+  function projectFace(label) {
+    if (typeof FontFace === 'undefined' || !document.fonts) return Promise.reject(new Error('this browser has no FontFace'));
+    const bytes = TTF.buildTTF(state.font, { source: state.source || undefined });
+    const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    projectFace.count = (projectFace.count || 0) + 1;
+    const family = label + projectFace.count;
+    const face = new FontFace(family, copy);
+    return face.load().then(function () {
+      document.fonts.add(face);
+      return { face: face, family: family };
+    });
+  }
+
+  const SPEC_UI_FONT = 'system-ui, "Segoe UI", sans-serif';
+
+  /* Drop the specimen FontFace; a fresh one is made the next time. */
+  function releaseSpecimenFace() {
+    if (specimen.face) { try { document.fonts.delete(specimen.face); } catch (err) { /* face gone */ } }
+    specimen.face = null;
+    specimen.family = '';
+  }
+
+  function specimenStack() {
+    return (specimen.family ? '"' + specimen.family + '", ' : '') + 'Georgia, "Times New Roman", serif';
+  }
+
+  function openSpecimen() {
+    const input = $('spec-sample');
+    if (!input.value.trim()) input.value = Specimen.DEFAULT_SAMPLE;
+    specimen.ready = false;
+    specimen.note = '';
+    openDialog('specimen-dialog');
+    ensureSpecimenFont();
+  }
+
+  async function ensureSpecimenFont() {
+    if (specimen.loading) return;
+    specimen.loading = true;
+    specimen.note = '';
+    $('spec-status').textContent = 'Preparing the font from this project\u2026';
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      releaseSpecimenFace();
+      const made = await projectFace('FontCraftSpecimen');
+      specimen.face = made.face;
+      specimen.family = made.family;
+    } catch (err) {
+      specimen.note = 'The font from this project could not be made (' + (err && err.message ? err.message : 'unknown error') + '); the sheet uses a fallback serif.';
+    }
+    specimen.loading = false;
+    drawSpecimen();
+  }
+
+  function drawSpecimen() {
+    const canvas = $('spec-canvas');
+    if (!canvas || !canvas.getContext) return;
+    const font = state.font;
+    const cps = fontCodepoints();
+    const ctx = canvas.getContext('2d');
+    const fontStack = specimenStack();
+    const measure = function (text, px, face, weight) {
+      ctx.font = (weight || '400') + ' ' + px + 'px ' + (face === 'ui' ? SPEC_UI_FONT : fontStack);
+      return ctx.measureText(text).width;
+    };
+    const sheet = Specimen.sheet({
+      family: font.family,
+      style: font.style,
+      designer: font.designer,
+      licence: font.licence,
+      unitsPerEm: font.unitsPerEm,
+      glyphCount: cps.size,
+      cps: cps,
+      sample: $('spec-sample').value,
+      caps: $('spec-caps').checked,
+      measure: measure
+    });
+    canvas.width = sheet.width;
+    canvas.height = sheet.height;
+    const css = theme();
+    ctx.save();
+    ctx.fillStyle = css.paper;
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    ctx.fillStyle = css.line;
+    sheet.rules.forEach(function (rule) { ctx.fillRect(rule.x, rule.y, rule.w, 1); });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    sheet.rows.forEach(function (row) {
+      ctx.font = row.weight + ' ' + row.px + 'px ' + (row.face === 'ui' ? SPEC_UI_FONT : fontStack);
+      ctx.fillStyle = row.color === 'muted' ? css.muted : css.fg;
+      ctx.fillText(row.text, row.x, row.y);
+    });
+    ctx.restore();
+    specimen.name = sheet.name;
+    specimen.ready = true;
+    let note = 'Specimen ready: ' + cps.size.toLocaleString('en-US') + (cps.size === 1 ? ' character' : ' characters') + ', ' + sheet.width + ' \u00d7 ' + sheet.height + ' px. Save PNG writes ' + sheet.name + '.';
+    if (specimen.note) note = specimen.note + ' ' + note;
+    $('spec-status').textContent = note;
+  }
+
+  function saveSpecimen() {
+    const canvas = $('spec-canvas');
+    if (!canvas || !specimen.ready) { flash('The specimen sheet is not ready yet.'); return; }
+    const name = specimen.name || Specimen.fileName(state.font.family, state.font.style);
+    canvas.toBlob(function (blob) {
+      if (!blob) { flash('Could not make the PNG.'); return; }
+      downloadBlob(blob, name);
+      flash('Saved ' + name + '.');
+    }, 'image/png');
+  }
+
+  // ---- character map (Build 12, ZFontManager Character map) ----
+
+  /* Every printable character of the project and its source font, in code
+   * point order. Controls, DEL..APC and surrogates are left out. */
+  function charmapList() {
+    return Array.from(fontCodepoints()).filter(function (cp) {
+      return cp >= 33 && !(cp >= 0x7f && cp <= 0x9f) && !(cp >= 0xd800 && cp <= 0xdfff) && cp <= 0x10ffff;
+    }).sort(function (a, b) { return a - b; });
+  }
+
+  function releaseCharmapFace() {
+    if (charmap.face) { try { document.fonts.delete(charmap.face); } catch (err) { /* face gone */ } }
+    charmap.face = null;
+    charmap.family = '';
+  }
+
+  function openCharmap() {
+    charmap.shown = CM_STEP;
+    charmap.note = '';
+    $('cm-size').value = String(charmap.size);
+    $('cm-size-out').textContent = charmap.size + ' px';
+    renderCharmap();
+    openDialog('charmap-dialog');
+    ensureCharmapFont();
+  }
+
+  async function ensureCharmapFont() {
+    if (charmap.loading) return;
+    charmap.loading = true;
+    charmap.note = '';
+    renderCharmap(); // the status line says the font is on its way
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      releaseCharmapFace();
+      const made = await projectFace('FontCraftCharMap');
+      charmap.face = made.face;
+      charmap.family = made.family;
+    } catch (err) {
+      charmap.note = 'The font from this project could not be made (' + (err && err.message ? err.message : 'unknown error') + '); the characters use a fallback serif.';
+    }
+    charmap.loading = false;
+    renderCharmap();
+  }
+
+  function renderCharmap() {
+    const grid = $('cm-grid');
+    if (!grid) return;
+    const list = charmapList();
+    const count = $('cm-count');
+    if (count) {
+      count.textContent = list.length
+        ? list.length.toLocaleString('en-US') + (list.length === 1 ? ' character' : ' characters') + ' in this font. Click one to copy it.'
+        : 'This font has no characters yet. Add characters in the Characters tab.';
+    }
+    grid.style.setProperty('--cm-size', charmap.size + 'px');
+    grid.style.fontFamily = (charmap.family ? '"' + charmap.family + '", ' : '') + 'Georgia, "Times New Roman", serif';
+    grid.textContent = '';
+    const shown = list.slice(0, charmap.shown);
+    shown.forEach(function (cp) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cm-cell';
+      cell.dataset.cp = String(cp);
+      cell.textContent = String.fromCodePoint(cp);
+      cell.title = codeLabel(cp) + ' \u00b7 ' + Model.glyphName(cp) + ' \u00b7 click to copy';
+      cell.setAttribute('aria-label', 'Copy ' + codeLabel(cp) + ' ' + Model.glyphName(cp));
+      grid.appendChild(cell);
+    });
+    const more = $('cm-more');
+    if (more) {
+      const left = list.length - shown.length;
+      more.hidden = left <= 0;
+      more.textContent = 'Show ' + Math.min(CM_STEP, left) + ' more (' + left + ' left)';
+    }
+    const status = $('cm-status');
+    if (status) {
+      let text = 'Characters come from this project and its source font, drawn in the font.';
+      if (charmap.loading) text = 'Preparing the font from this project\u2026';
+      else if (charmap.note) text = charmap.note;
+      status.textContent = text;
+    }
   }
 
   // ---- build number ----
@@ -4550,6 +4946,56 @@
     renderLanguages();
   });
   $('theme-close').addEventListener('click', function () { $('theme-dialog').close(); });
+  // Build 12: appearance extras (accent colour and interface font).
+  $('accent-color').addEventListener('input', function () { setAccent($('accent-color').value); });
+  $('accent-reset').addEventListener('click', function () { setAccent(null); });
+  $('ui-font').addEventListener('change', function () { setUiFont($('ui-font').value); });
+
+  // Build 12: command palette.
+  $('palette-btn').addEventListener('click', openPalette);
+  $('palette-input').addEventListener('input', renderPalette);
+  $('palette-input').addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); movePalette(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); movePalette(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); runPaletteActive(); }
+    else if (e.key === 'Escape') { e.preventDefault(); $('palette-dialog').close(); }
+  });
+  $('palette-list').addEventListener('click', function (e) {
+    const row = e.target && e.target.closest ? e.target.closest('.palette-row') : null;
+    if (!row || row.disabled) return;
+    const item = palette.shown[Number(row.dataset.index)];
+    if (item) runPaletteItem(item);
+  });
+  $('palette-close').addEventListener('click', function () { $('palette-dialog').close(); });
+  $('palette-dialog').addEventListener('close', function () { palette.shown = []; palette.active = -1; });
+
+  // Build 12: specimen sheet.
+  $('spec-sample').addEventListener('input', drawSpecimen);
+  $('spec-caps').addEventListener('change', drawSpecimen);
+  $('spec-save').addEventListener('click', saveSpecimen);
+  $('spec-close').addEventListener('click', function () { $('specimen-dialog').close(); });
+  $('specimen-dialog').addEventListener('close', function () { releaseSpecimenFace(); specimen.ready = false; });
+
+  // Build 12: character map.
+  $('cm-grid').addEventListener('click', function (e) {
+    const cell = e.target && e.target.closest ? e.target.closest('.cm-cell') : null;
+    if (!cell) return;
+    const cp = Number(cell.dataset.cp);
+    if (!Number.isFinite(cp)) return;
+    copyText(charText(cp), 'character');
+    cell.classList.add('copied');
+    setTimeout(function () { cell.classList.remove('copied'); }, 400);
+  });
+  $('cm-size').addEventListener('input', function () {
+    const v = Number($('cm-size').value);
+    if (!Number.isFinite(v)) return;
+    charmap.size = Math.max(16, Math.min(96, Math.round(v)));
+    $('cm-size-out').textContent = charmap.size + ' px';
+    $('cm-grid').style.setProperty('--cm-size', charmap.size + 'px');
+  });
+  $('cm-more').addEventListener('click', function () { charmap.shown += CM_STEP; renderCharmap(); });
+  $('cm-close').addEventListener('click', function () { $('charmap-dialog').close(); });
+  $('charmap-dialog').addEventListener('close', function () { releaseCharmapFace(); });
   $('val-list').addEventListener('click', function (e) {
     const btn = e.target && e.target.closest ? e.target.closest('.val-fix') : null;
     if (!btn || btn.disabled) return;
@@ -4822,6 +5268,12 @@
     const key = (e.key || '').toLowerCase();
     const dialogOpen = !!document.querySelector('dialog[open]');
     if (e.key === 'Escape') { closeMenus(); closeCellMenu(); }
+    if (mod && key === 'k') {
+      // Command palette: works from the canvas and from text fields.
+      e.preventDefault();
+      if (!dialogOpen) openPalette();
+      return;
+    }
     if (mod && key === 'z' && !typing) {
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();

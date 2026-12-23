@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 11 (Shift-style studio tools: Snap to metrics and points, Handle angle and length, Outlines list, Copy / Paste outline, Languages, Appearance themes), December 23, 2026.
+Status: concept v1.0, Build 12 (font manager studio tools from ZFontManager: command palette, specimen sheet PNG export, character map, accent colour and interface font) and Build 11 (Shift-style studio tools), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -168,6 +168,34 @@ small built-in language list), SVG paste, bend curves, moving segments, the
 recent-font launcher, and its desktop-only features (the UFO, Designspace
 and Glyphs formats; text shaping; MCP and AI agents).
 
+From **ZFontManager** — the user gave `github.com/TheHolyOneZ/ZFontManager` on
+Dec 23, 2026. ZFontManager is a desktop font manager (Tauri 2, Rust, React 19;
+GPL-3.0; site `zsync.eu/zfontmanager`): a font library with live previews, OS
+font activation, watched folders, an online Google Fonts and Nerd Fonts
+browser, tags and collections, compare and waterfall views, a deep inspector,
+specimen sheet export, a command palette (`Ctrl+K`), eight themes with a custom
+accent colour and interface font, and ten interface languages. Build 12 takes
+the four tools that fit an offline browser editor, as fresh JavaScript
+(`js/palette.js`, `js/specimen.js`, `js/style.js`, `js/app.js`; no code
+copied):
+
+- **Command palette** — `Ctrl+K` opens a search box over every menu command
+  and the colour themes; commands that cannot run now are dimmed and skipped.
+- **Specimen sheet** — a 1200 px PNG with the alphabet, the sample text at
+  seven sizes and the font facts.
+- **Character map** — every printable character of the project and its source
+  font, drawn in the font, 16–96 px, click to copy.
+- **Theme extras** — an accent colour (six presets, a custom colour or the
+  theme default) and an interface font (default, serif, monospace) on top of
+  the chosen colour theme.
+
+Not taken from ZFontManager in Build 12: installing or activating fonts on the
+computer, watched folders, the online Google Fonts / Nerd Fonts browser,
+variable font axes, OpenType feature switches, tags, collections, favourites,
+notes and multi-font compare (a browser page cannot install fonts or read
+folders), interface languages, sounds, motion and scale settings, and the
+trash and backup.
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -319,6 +347,23 @@ glyphs appended).
   drags and Pen / Curve points snap to the metric lines and other on-curve
   points with dashed guides; Alt turns snapping off, Ctrl or Cmd suspends
   it for one move.
+- **Font manager studio tools (Build 12, from ZFontManager):** **View ›
+Command palette…** (`#palette-dialog`, `Ctrl+K`, or the top bar **Commands**
+button) lists every command and the eight themes with a ranked search;
+disabled commands are dimmed and skipped; Enter runs the picked row (a
+theme row calls `setTheme`). **File › Export specimen…** (`#specimen-dialog`)
+draws a 1200 px specimen sheet on a canvas in a `FontFace` built from the
+project: family, facts, designer and licence, the alphabet, the sample text
+at 14–100 px, footer; **Sample** and **Capitals** redraw it and **Save PNG**
+downloads `<family>-<style>-specimen.png`. **View › Character map…**
+(`#charmap-dialog`) shows the printable characters of the project and its
+source font in the project font, 16–96 px (slider), 240 at a time with
+**Show more**; a click copies the character. **Appearance…** adds an
+**Accent colour** (six presets, a custom colour, **Theme default**) and an
+**Interface font** (Default, Serif, Monospace), saved in
+`fontcraft.appearance.v1`; the overrides are inline CSS variables on
+`<html>` (`--accent`, `--accent-ink`, `--accent-soft`, `--font-ui`) and the
+canvas follows the accent (`theme()`).
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -432,6 +477,11 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     required characters, missing chips and Generate (empty glyphs, one undo
     step); eight colour themes (System, Light, Dark, Solarized Light,
     Dracula, Nord, Gruvbox, One Dark) for the app and the canvas.
+28. ✓ **Command palette, specimen sheet, character map and theme extras
+    (Build 12, from ZFontManager):** `Ctrl+K` palette over every command and
+    theme with disabled commands skipped; a specimen sheet PNG (`Export
+    specimen…`); a character map drawn in the font with click-to-copy and a
+    size slider; an accent colour and interface font on top of the theme.
 
 ## 6. Export
 
@@ -499,7 +549,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **8** | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
 | **9** | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
 | **10** | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
-| **11** (this build) | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
+| **11** | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
+| **12** (this build) | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
 
 ## 9. Open questions
 

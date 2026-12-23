@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=11">
+<link rel="stylesheet" href="css/fontcraft.css?v=12">
 </head>
 <body>
 <div class="app" id="app">
@@ -21,8 +21,9 @@
     </div>
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
+      <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">Commands <kbd>Ctrl K</kbd></button>
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 12</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 13</span></span>
     </div>
   </header>
 
@@ -208,7 +209,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 11</span>
+    <span id="status-build">Build 12</span>
   </footer>
 </div>
 
@@ -229,6 +230,7 @@
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the project file</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a project or a font file</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette: type to find and run any command or theme</td></tr>
         <tr><td><kbd>/</kbd></td><td>Find a character</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>−</kbd></td><td>Zoom in / zoom out (25% steps)</td></tr>
         <tr><td><kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Fit the glyph box on screen (100%)</td></tr>
@@ -247,8 +249,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 11</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 12</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -452,9 +454,61 @@
 
 <dialog class="dialog" id="theme-dialog" aria-labelledby="theme-title">
   <h2 id="theme-title">Appearance</h2>
-  <p class="hint">Like Settings › Appearance in Shift: choose one colour theme for the app and the canvas, or follow the light and dark setting of this computer. The choice stays in this browser.</p>
+  <p class="hint">Like Settings › Appearance in Shift: choose one colour theme for the app and the canvas, or follow the light and dark setting of this computer. Make a theme your own, as in ZFontManager: pick an accent colour and the interface font. The choices stay in this browser.</p>
   <div class="theme-list" id="theme-list" role="radiogroup" aria-label="Colour theme"></div>
+  <h3 class="appearance-h">Accent colour</h3>
+  <div class="accent-row">
+    <div class="accent-swatches" id="accent-swatches" role="group" aria-label="Accent colour presets"></div>
+    <label class="accent-custom"><span>Custom</span><input type="color" id="accent-color" value="#c2185b" aria-label="Custom accent colour"></label>
+    <button class="btn" type="button" id="accent-reset" title="Use the accent colour of the theme" disabled>Theme default</button>
+  </div>
+  <h3 class="appearance-h">Interface font</h3>
+  <label class="field"><span>Font</span>
+    <select id="ui-font" class="field-select" aria-label="Interface font">
+      <option value="default">Default (system sans)</option>
+      <option value="serif">Serif</option>
+      <option value="mono">Monospace</option>
+    </select>
+  </label>
   <menu><button class="btn" type="button" id="theme-close">Close</button></menu>
+</dialog>
+
+<dialog class="dialog palette-dialog" id="palette-dialog" aria-labelledby="palette-title">
+  <h2 id="palette-title">Commands</h2>
+  <input class="palette-input" id="palette-input" type="text" placeholder="Type a command, menu or shortcut…" autocomplete="off" spellcheck="false" role="combobox" aria-controls="palette-list" aria-expanded="true" aria-autocomplete="list" aria-label="Find a command">
+  <div class="palette-list" id="palette-list" role="listbox" aria-label="Commands"></div>
+  <p class="hint palette-hint">↑ and ↓ pick a command, Enter runs it, Esc closes. Commands that cannot run now are dimmed and skipped. Like the ZFontManager command palette (Ctrl+K).</p>
+  <menu><button class="btn" type="button" id="palette-close">Close</button></menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="specimen-dialog" aria-labelledby="specimen-title">
+  <h2 id="specimen-title">Specimen sheet</h2>
+  <p class="hint">A type specimen in the font from this project: the alphabet, the sample text at seven sizes, and the font facts. Like Export specimen in ZFontManager: the PNG is 1200 px wide and is saved to this computer.</p>
+  <div class="spec-head">
+    <label class="spec-sample-field"><span>Sample</span><input id="spec-sample" type="text" maxlength="60" value="Handgloves" autocomplete="off" spellcheck="false"></label>
+    <label class="check"><input id="spec-caps" type="checkbox"><span>Capitals</span></label>
+  </div>
+  <div class="spec-paper"><canvas id="spec-canvas" width="1200" height="1600" aria-label="Specimen sheet of the font"></canvas></div>
+  <p class="hint spec-status" id="spec-status" role="status">Open Specimen sheet to draw the font from this project.</p>
+  <menu>
+    <button class="btn primary" type="button" id="spec-save">Save PNG</button>
+    <button class="btn" type="button" id="spec-close">Close</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="charmap-dialog" aria-labelledby="charmap-title">
+  <h2 id="charmap-title">Character map</h2>
+  <p class="hint">Every character in this font (and its source font), drawn in the font itself. Click a character to copy it to the clipboard. Like the Character map of ZFontManager.</p>
+  <div class="cm-controls">
+    <label class="cm-size-field"><span>Size</span><input id="cm-size" type="range" min="16" max="96" step="4" value="48"><output id="cm-size-out">48 px</output></label>
+  </div>
+  <p class="hint cm-count" id="cm-count" role="status"></p>
+  <div class="cm-grid" id="cm-grid" role="group" aria-label="Characters in this font"></div>
+  <p class="hint" id="cm-status" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="cm-more" hidden>Show more</button>
+    <button class="btn" type="button" id="cm-close">Close</button>
+  </menu>
 </dialog>
 
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,.woff,.woff2,application/json,font/ttf,font/otf,font/woff,font/woff2" hidden>
@@ -479,6 +533,9 @@
 <script src="js/clean.js?v=10"></script>
 <script src="js/snap.js?v=11"></script>
 <script src="js/langs.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/palette.js?v=12"></script>
+<script src="js/specimen.js?v=12"></script>
+<script src="js/style.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

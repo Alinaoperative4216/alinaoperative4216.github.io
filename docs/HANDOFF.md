@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 11).
+Last update: December 23, 2026 (Build 12).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -18,33 +18,109 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Element tools (read) | <https://github.com/fontforge/fontforge> — FontForge (GPL-3.0): its Element menu (Transform, Add Extrema, Cleanup Glyph, Correct Direction, Validate) is the model for the Build 10 tools; no code copied |
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
 | Shift (read) | <https://github.com/shift-editor/shift> — Shift, a cross-platform desktop font editor (Rust, TypeScript, React, Canvas 2D, Electron; Apache-2.0/MIT after its relicense; alpha releases 0.1.1 and 0.2.0; site `shift.graphics`). Release notes 0.1.1 and 0.2.0 read at <https://shift.graphics/releases>. Model for the Build 11 tools: Snap to metrics and points, the Handle section (angle and length), the Objects sidebar (outline direction and first point), Copy / Paste between glyphs, Languages coverage, and Settings › Appearance themes. No code copied; `js/snap.js`, `js/langs.js`, `js/curve.js` and `js/app.js` are fresh JavaScript. |
+| ZFontManager (read) | <https://github.com/TheHolyOneZ/ZFontManager> — ZFontManager, a desktop font manager (Tauri 2, Rust, React 19; GPL-3.0; site `zsync.eu/zfontmanager`). Model for the Build 12 tools: the command palette (`Ctrl+K`), Export specimen (PNG), Character map, and "Make a theme your own" (accent colour, interface font). No code copied; `js/palette.js`, `js/specimen.js`, `js/style.js` and `js/app.js` are fresh JavaScript. |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
 GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 11)
+## State of the work (Build 12)
 
-- `build.json`: app `fontcraft`, version 1, revision 12, build 11. The bottom
-  bar reads `Build <build>` (11); the badge reads `v1 · 12`. `#build-rev` has
-  a static fallback (` · 12`), so the revision also shows on `file://`.
-- Tests: 168, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 13, build 12. The bottom
+  bar reads `Build <build>` (12); the badge reads `v1 · 13`. `#build-rev` has
+  a static fallback (` · 13`), so the revision also shows on `file://`.
+- Tests: 184, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
   `ttf` 14, `vector` 8, `curve` 12, `trace` 7, `woff` 10, `spacing` 11,
   `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
-  `langs` 5, `view` 7.
+  `langs` 5, `palette` 5, `specimen` 6, `style` 5, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/curve.js`, `js/snap.js`,
-  `js/langs.js`, `js/app.js` at `?v=11`; `js/clean.js` at `?v=10`;
-  `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`, `js/spacing.js`,
+- Module `?v=` marks: `css/fontcraft.css`, `js/palette.js`, `js/specimen.js`,
+  `js/style.js`, `js/app.js` at `?v=12`; `js/curve.js`, `js/snap.js`,
+  `js/langs.js` at `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at
+  `?v=9`; `js/ttf.js`, `js/woff.js`, `js/spacing.js`,
   `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`, `js/starter.js`,
   `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js` at `?v=5`;
-  `js/view.js` at `?v=4`; the rest at `?v=3`.
+  `js/view.js` at `?v=4`; the rest at `?v=3`. 23 classic scripts.
+- Build 12 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors):
+  - Tests: 184 pass (`test/palette.test.js` 5 new: build from menus and
+    themes, empty query, ranking, case and hint match, every word, step with
+    disabled rows; `test/specimen.test.js` 6 new: cleanSample, fileName,
+    alphaGroups, sheet rows and order, caps and wrapping and empty fonts,
+    wrap; `test/style.test.js` 5 new: cleanHex, ink and luminance, soft,
+    appearanceFrom, fonts and accents).
+  - Page: 23 scripts, 0 modules; badge `v1 · 13`, `#build-rev` ` · 13`,
+    `#status-build` `Build 12`, `#about-build` `FontCraft v1 · Build 12`;
+    top bar **Commands** button (`#palette-btn`); File menu has `Export
+    specimen…` (`specimen`); View menu has `Command palette…` (`Ctrl+K`,
+    `palette`) and `Character map…` (`charmap`); dialogs `#palette-dialog`,
+    `#specimen-dialog`, `#charmap-dialog`; `#theme-dialog` has
+    `#accent-swatches`, `#accent-color`, `#accent-reset` and `#ui-font`.
+  - Test project (B12 Test: family `B12 Test`, Regular, designer Ada
+    Lovelace, licence OFL 1.1; 288 glyphs incl. notdef — A has two outlines
+    (a 4-point outer box and a counter, advance 600), the other letters and
+    digits are 4-point boxes, plus U+00C0–U+017F; 287 code points in all):
+    - Palette: `Ctrl+K` opens `#palette-dialog` with the input focused,
+      64 rows (56 commands + 8 themes), `Start screen…` active; `theme
+      drac` → two rows, `Theme: Dracula` active then `Appearance…` (hint
+      match); Enter → dialog closed, `data-theme="dracula"`,
+      `fontcraft.theme.v1` = `dracula`. `outline` → rows `Copy outline`,
+      `Paste outline`, `Reverse outline`, `Simplify outline`, `Transform…`,
+      `Correct direction`, `Validate font…`, `Add point`; the disabled rows
+      are `Copy outline`, `Paste outline`, `Simplify outline`, `Correct
+      direction`; active row `Reverse outline` (disabled rows skipped); ↓ →
+      `Transform…`, ↑ → `Reverse outline`. `zzzz` → `No command matches
+      “zzzz”.`, no rows; Esc closes. Top bar button opens it with an empty
+      input; a click on the `solarized` row → `data-theme="solarized"`.
+    - Specimen: palette `specimen` → Enter opens `#specimen-dialog`;
+      status `Specimen ready: 287 characters, 1200 × 1316 px. Save PNG writes
+      b12-test-specimen.png.`; canvas 1200 × 1316, 174,940 ink pixels; font
+      `FontCraftSpecimen1` in `document.fonts`. **Save PNG** → download
+      `b12-test-specimen.png`, valid PNG signature, IHDR 1200 × 1316, 60,983
+      bytes; flash `Saved b12-test-specimen.png.`; the downloaded file was
+      viewed (title, facts, credit, alphabet, sizes 14–100, footer). Sample
+      `Type & Test 123` → 188,032 ink pixels; **Capitals** → 185,008; the
+      face is deleted on Close.
+    - Character map: palette `character map` → Enter opens `#charmap-dialog`;
+      `286 characters in this font. Click one to copy it.`; 240 cells first
+      (U+0021 …), button `Show 46 more (46 left)`; **Show more** → 286 cells
+      (last U+017F), button hidden; grid font `FontCraftCharMap2, Georgia,
+      "Times New Roman", serif`. Size 80 → cell font 80px and `80 px`; 40
+      → 40px. A click on cell `A` → cell class `copied`, clipboard `A`, flash
+      `Copied character: A`; the face is deleted on Close.
+    - Appearance: 6 swatches, **Theme default** disabled, picker at the
+      theme accent (`#d33682` on Solarized Light). Swatch `#2563eb` →
+      `--accent #2563eb`, `--accent-ink #ffffff`, `--accent-soft #2563eb1f`,
+      swatch `sel`, reset enabled, `fontcraft.appearance.v1` =
+      `{"accent":"#2563eb","font":"default"}`. Custom `#facc15` → ink
+      `#161412`, soft `#facc151f` (light theme). Interface font Serif →
+      `--font-ui` Georgia…, body `Georgia, "Times New Roman", serif`, saved
+      `serif`. Dracula → `data-theme="dracula"`, accent `#facc15` stays,
+      soft `#facc1526` (dark theme), no swatch selected. **Theme default** →
+      inline `--accent` removed, computed `#ff79c6` (Dracula), ink `#282a36`,
+      picker `#ff79c6`, reset disabled, saved `{"accent":null,"font":"serif"}`.
+      Monospace → `ui-monospace, …`; Default → inline `--font-ui` removed,
+      body `"Instrument Sans", …`. A reload with `fontcraft.theme.v1` =
+      `nord` and `fontcraft.appearance.v1` = `{"accent":"#0f766e","font":
+      "serif"}` → `data-theme="nord"`, `--accent #0f766e`, ink `#ffffff`,
+      soft `#0f766e26`, `--font-ui` Georgia….
+  - 600×900: palette 20..580 × 183..717; specimen dialog 16..584 ×
+    104..796; character map dialog 16..584 × 135..765; appearance dialog
+    20..580 × 120..780; screenshots viewed at 1280×800 and 600×900
+    (`tmp/b12_*.png`; the tmp files are not committed).
+  - Offline `file://`: 23 scripts, 0 modules, no network requests (no
+    `build.json` fetch), `#build-rev` ` · 13`, Build 12, new UI present;
+    palette 64 rows, `theme nord` from the palette works; specimen draws
+    (95 characters, 1200 × 1144 px) and Save PNG gives
+    `untitled-font-specimen.png` (valid PNG 1200 × 1144); character map
+    `94 characters`, cell `A` copies (`Copied character: A`); no page errors
+    or console errors.
 - Build 11 check (real Chromium in the VM on the local server, 1280×800 and
   600×900; `file://` offline; no page errors, no console errors):
   - Tests: 168 pass (`test/snap.test.js` 7 new: metric lines, point
@@ -418,7 +494,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 11)
+## What the app is (Build 12)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -483,6 +559,31 @@ Built so far:
      pages and proof text, kerning in proof text, Hyperglot data (22
      built-in languages instead), SVG paste, bend curves, moving segments,
      the recent-font launcher, and its desktop-only features.
+   - **Font manager studio tools (Build 12):** from ZFontManager
+     (github.com/TheHolyOneZ/ZFontManager; no code copied). **Command
+     palette** (`js/palette.js`, `FontCraftPalette`; `#palette-dialog`,
+     `Ctrl+K` / `Cmd+K`, top bar **Commands** or View › Command palette…):
+     entries from `MENUS` plus `Theme: <name>` for each theme; ranked
+     case-insensitive search where every word must match; disabled commands
+     (the menu `need` rules) are dimmed and skipped; ↑/↓, Enter, Esc and
+     click. **Specimen sheet** (`js/specimen.js`, `FontCraftSpecimen`;
+     `#specimen-dialog`, File › Export specimen…): `sheet()` lays out a
+     1200 px column (title, meta, credit, alphabet, sample at 14–100 px,
+     footer) as rows and rules; `drawSpecimen` draws it on `#spec-canvas` in
+     a `FontFace` from `projectFace('FontCraftSpecimen')` (TTF from the
+     project, released on close); **Save PNG** uses `canvas.toBlob` and
+     `downloadBlob`. **Character map** (`#charmap-dialog`, View › Character
+     map…): `charmapList()` = `fontCodepoints()` without controls, 240 cells
+     at a time, size 16–96 px, `projectFace('FontCraftCharMap')`, click →
+     `copyText`. **Appearance extras** (`js/style.js`, `FontCraftStyle`):
+     six accent presets, a colour picker and **Theme default**; interface
+     font Default / Serif / Monospace; `applyAppearance` sets or removes the
+     inline `--accent`, `--accent-ink`, `--accent-soft` and `--font-ui` on
+     `<html>` from `applyTheme`; `fontcraft.appearance.v1`. Not from
+     ZFontManager: OS font activation, watched folders, the online Google
+     Fonts / Nerd Fonts browser, variable axes, OpenType feature switches,
+     tags, collections, favourites, notes, multi-font compare, interface
+     languages, sounds, motion and scale settings, trash and backup.
    - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
      box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
      units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
@@ -724,6 +825,9 @@ saved in the project file.
     js/clean.js             Element tools (FontForge): direction, curve extremes, cleanup, transform matrix, validation and fixes
     js/snap.js              snap rules for point drags and Pen / Curve placement (Shift Snap to metrics and points)
     js/langs.js             language coverage: 22 languages, required characters, missing count (Shift Languages)
+    js/palette.js           command palette rules (ZFontManager command palette): entries from the menus and themes, ranked filter, disabled skip
+    js/specimen.js          specimen sheet layout (ZFontManager Export specimen): alphabet, sizes, sample text, rules
+    js/style.js             appearance helpers: accent presets, interface fonts, contrast ink, soft accent, saved appearance clean-up
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
@@ -787,6 +891,10 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`; Build 11). The Copy
   outline clipboard (`state.clipboard`) and the picked language stay in
   memory.
+- `fontcraft.appearance.v1` — accent colour and interface font: `{ accent:
+  null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12). `null`
+  means the accent of the theme. The palette rows, the specimen sheet and
+  the character map state stay in memory.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -859,6 +967,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `c29df0a` | Build 10 row and the Build 10 checks added to the build history |
 | 11 | `9a13b81` | Shift-style studio tools from Shift (github.com/shift-editor/shift): Snap to metrics and points with guides and halo (`js/snap.js`), Handle block (angle and length; `Curve.handleOf`, `Curve.moveHandle`), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate (`js/langs.js`), Appearance themes (`data-theme`, `fontcraft.theme.v1`); `build.json` revision 12, build 11. Tests 168 |
 | docs | `e6b0f34` | Build 11 row and the Build 11 checks added to the build history |
+| 12 | `PENDING` | Font manager studio tools from ZFontManager (github.com/TheHolyOneZ/ZFontManager): command palette (`js/palette.js`), specimen sheet PNG export (`js/specimen.js`), character map, accent colour and interface font (`js/style.js`, `fontcraft.appearance.v1`); `build.json` revision 13, build 12. Tests 184 |
+| docs | `PENDING` | Build 12 row and the Build 12 checks added to the build history |
 
 ## Docs index
 
@@ -878,18 +988,25 @@ root git is a different repo: never stage or commit FontCraft there.
    library font in words before import (after the download), a search box
    for large libraries, and a remember of the last category.
 3. **Shift tools, next steps:** components with a searchable picker, variable fonts (axes, sources, named instances), proof text with kerning and the Spacing tool inside it, a bigger language list (Hyperglot data), pasting SVG outlines, bending curves and moving segments; these are larger jobs. The 22 built-in languages could grow, and the Languages dialog could filter the character grid.
-4. **Element tools, next steps:** a live preview in the Transform dialog,
+4. **ZFontManager tools, next steps:** palette favourites and recently used
+   commands at the top when the search is empty, a specimen sheet with a
+   custom line of sizes and a transparent background, a character map that
+   shows which characters are missing from the project (source only) and
+   filters by block, and an interface font picked from the project's own
+   font; a theme file import/export (JSON) like ZFontManager, and the
+   waterfall and compare views inside the specimen sheet.
+5. **Element tools, next steps:** a live preview in the Transform dialog,
    Add extrema and Cleanup glyph over all outlined glyphs in one press, a
    problem row in Validate that picks the problem points on the canvas, and
    a way to pick the glyph to transform from inside the dialog (it is modal
    today, so pick the glyph first). Hinting and OpenType layout tables (GSUB)
    are much larger jobs and stay out for now.
-5. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+6. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-6. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+7. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-7. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+8. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
