@@ -15,6 +15,11 @@
  * Trace; the glyph tools from ABDCraft (cell size, copy character / code
  * point / HTML entity / glyph name, Tester, Waterfall and Compare).
  *
+ * Build 6: WOFF and WOFF2 export (js/woff.js, js/vendor/brotli-encode.js),
+ * the Spacing and kerning dialog (js/spacing.js: drag a gap to set an
+ * advance width or a kerning pair, pair list) and the kerning `kern` table
+ * in the exported font.
+ *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
  * edited glyphs back into the source font. Everything stays in this browser.
@@ -30,6 +35,8 @@
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
+  const WOFF = window.FontCraftWOFF;
+  const Spacing = window.FontCraftSpacing;
   const $ = function (id) { return document.getElementById(id); };
 
   const PROJECT_KEY = 'fontcraft.project.v1';
@@ -96,6 +103,13 @@
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
     text: null, size: 36, align: 'left', guides: false, tab: 'tester', loading: false
   };
+  const SP_SIZE = 180; // px per em in the spacing strip
+  const SP_HINT = 'Drag a gap handle. Arrow keys move it by 10 units (Shift: 1).';
+  const spacing = {
+    face: null, family: '', key: '', counter: 0, loading: false,
+    text: 'Hamburgefonstiv', mode: 'space', last: null
+  };
+  let spacingDrag = null;
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -309,8 +323,10 @@
         : need === 'outline' ? shapes < 1
         : false;
     });
-    const exportItem = document.querySelector('#menubar [data-cmd="export-ttf"]');
-    if (exportItem) exportItem.disabled = state.busy;
+    ['export-ttf', 'export-woff', 'export-woff2'].forEach(function (cmd) {
+      const item = document.querySelector('#menubar [data-cmd="' + cmd + '"]');
+      if (item) item.disabled = state.busy;
+    });
   }
 
   // ---- menu bar, commands and dialogs ----
@@ -328,7 +344,8 @@
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
         { sep: true },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
-        { label: 'Export WOFF2', cmd: 'export-woff2', disabled: true, hint: 'WOFF2 export comes in a later build' }
+        { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
+        { label: 'Export WOFF2', cmd: 'export-woff2', hint: 'Write a WOFF2 web font (.woff2) and check that the browser loads it' }
       ]
     },
     {
@@ -349,7 +366,9 @@
         { sep: true },
         { label: 'Flip horizontal', cmd: 'flip-h', need: 'outline', hint: 'Mirror the glyph left to right in its advance width' },
         { label: 'Flip vertical', cmd: 'flip-v', need: 'outline', hint: 'Mirror the glyph up and down' },
-        { label: 'Rotate 90° clockwise', cmd: 'rotate-cw', need: 'outline', hint: 'Turn the glyph a quarter turn clockwise' }
+        { label: 'Rotate 90° clockwise', cmd: 'rotate-cw', need: 'outline', hint: 'Turn the glyph a quarter turn clockwise' },
+        { sep: true },
+        { label: 'Spacing and kerning…', cmd: 'spacing', hint: 'Set advance widths and kerning pairs by eye' }
       ]
     },
     {
@@ -474,8 +493,10 @@
       case 'import-font': $('font-file').click(); break;
       case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
-      case 'export-ttf': exportTTF(); break;
-      case 'export-woff2': flash('WOFF2 export comes in a later build.'); break;
+      case 'export-ttf': exportFont('ttf'); break;
+      case 'export-woff': exportFont('woff'); break;
+      case 'export-woff2': exportFont('woff2'); break;
+      case 'spacing': openSpacing(); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'add-char': addCharacter(); break;
@@ -907,35 +928,52 @@
     }
   }
 
-  // ---- TTF export ----
+  // ---- font export: TTF, WOFF and WOFF2 ----
 
-  async function exportTTF() {
+  function tableCount(bytes) {
+    return bytes.length >= 6 ? ((bytes[4] << 8) | bytes[5]) : 0;
+  }
+
+  async function exportFont(kind) {
     if (state.busy) return;
+    const info = {
+      ttf: { label: 'TTF', ext: '.ttf', mime: 'font/ttf' },
+      woff: { label: 'WOFF', ext: '.woff', mime: 'font/woff' },
+      woff2: { label: 'WOFF2', ext: '.woff2', mime: 'font/woff2' }
+    }[kind];
+    if (!info) return;
     state.busy = true;
     const src = state.source;
     const big = !!(src && src.outline === 'cff' && src.glyphCount > 5000);
     clearTimeout(statusTimer);
     statusTimer = 0;
-    setStatus(big
-      ? 'Writing TTF from ' + src.glyphCount.toLocaleString('en-US') + ' CFF glyphs in vector mode… this can take up to 30 s.'
-      : 'Writing TTF…');
-    $('export-ttf-btn').disabled = true;
+    let message = 'Writing ' + info.label + '…';
+    if (kind !== 'ttf' && big) message += ' This can take a while for a large font.';
+    else if (kind === 'ttf' && big) message = 'Writing TTF from ' + src.glyphCount.toLocaleString('en-US') + ' CFF glyphs in vector mode… this can take up to 30 s.';
+    setStatus(message);
+    const buttons = ['export-ttf-btn', 'export-woff-btn', 'export-woff2-btn'];
+    buttons.forEach(function (id) { if ($(id)) $(id).disabled = true; });
     await new Promise(function (r) { setTimeout(r, 40); });
     let bytes = null;
     let failure = '';
+    let tables = 0;
     try {
-      bytes = TTF.buildTTF(state.font, { source: src || undefined });
+      const sfnt = TTF.buildTTF(state.font, { source: src || undefined });
+      tables = tableCount(sfnt);
+      if (kind === 'ttf') bytes = sfnt;
+      else if (kind === 'woff') bytes = await WOFF.buildWOFF(state.font, { sfnt: sfnt });
+      else bytes = await WOFF.buildWOFF2(state.font, { sfnt: sfnt });
     } catch (err) {
       failure = err && err.message ? err.message : String(err);
     }
-    $('export-ttf-btn').disabled = false;
+    buttons.forEach(function (id) { if ($(id)) $(id).disabled = false; });
     state.busy = false;
     if (!bytes) {
-      flash('TTF export failed: ' + failure, 10000);
+      flash(info.label + ' export failed: ' + failure, 10000);
       return;
     }
-    const name = fileNameFor(state.font, '.ttf');
-    downloadBlob(new Blob([bytes], { type: 'font/ttf' }), name);
+    const name = fileNameFor(state.font, info.ext);
+    downloadBlob(new Blob([bytes], { type: info.mime }), name);
 
     // Check that the browser can load the font it just wrote.
     let check = 'not checked';
@@ -956,8 +994,11 @@
     }
     const edited = Object.keys(state.font.glyphs).filter(function (k) { return k !== 'notdef'; }).length;
     const parts = [edited + (edited === 1 ? ' edited or new glyph' : ' edited or new glyphs')];
+    const pairs = Array.isArray(state.font.kerning) ? state.font.kerning.length : 0;
+    if (pairs) parts.push(pairs + (pairs === 1 ? ' kerning pair' : ' kerning pairs'));
     if (src) parts.push(src.glyphCount.toLocaleString('en-US') + ' source glyphs');
-    flash('Exported ' + name + ' · ' + bytes.length.toLocaleString('en-US') + ' bytes · 10 tables · ' + parts.join(', ') + ' · Font check: ' + check + '.', 12000);
+    const store = 'For the Craft apps, put the file in the Craft Fonts store ("Craft Fonts" on macOS and Windows, "craft-fonts" under XDG_DATA_HOME on Linux).';
+    flash('Exported ' + name + ' · ' + bytes.length.toLocaleString('en-US') + ' bytes · ' + tables + ' tables · ' + parts.join(', ') + ' · Font check: ' + check + '. ' + store, 14000);
   }
 
   // ---- outline tools (vector) ----
@@ -1786,6 +1827,326 @@
       setPreviewStatus('The preview font could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.');
       renderPreview();
     }
+  }
+
+  // ---- Spacing and kerning dialog (Build 6) ----
+
+  function spacingOpen() {
+    const dlg = $('spacing-dialog');
+    return !!(dlg && dlg.open);
+  }
+
+  function spacingGlyphOptions() {
+    return Object.values(state.font.glyphs)
+      .filter(function (g) { return g && g.cp !== null && g.cp !== undefined; })
+      .sort(function (a, b) { return a.cp - b.cp; });
+  }
+
+  function fillSpacingSelects() {
+    const left = $('sp-pair-left');
+    const right = $('sp-pair-right');
+    if (!left || !right) return;
+    const opts = spacingGlyphOptions();
+    const prevL = left.value;
+    const prevR = right.value;
+    [left, right].forEach(function (sel) {
+      sel.textContent = '';
+      opts.forEach(function (g) {
+        const o = document.createElement('option');
+        o.value = g.name;
+        o.textContent = charText(g.cp) + '  ' + g.name + ' (' + codeLabel(g.cp) + ')';
+        sel.appendChild(o);
+      });
+    });
+    if (prevL && state.font.glyphs[prevL]) left.value = prevL;
+    if (prevR && state.font.glyphs[prevR]) right.value = prevR;
+    if (!left.value && opts.length) left.value = opts[0].name;
+    if (!right.value && opts.length) right.value = (opts[1] || opts[0]).name;
+  }
+
+  function openSpacing() {
+    fillSpacingSelects();
+    $('sp-sample').value = spacing.text;
+    setSpacingMode(spacing.mode, true);
+    openDialog('spacing-dialog');
+    ensureSpacingFont();
+  }
+
+  function setSpacingMode(mode, quiet) {
+    spacing.mode = mode === 'kern' ? 'kern' : 'space';
+    $('sp-mode-space').checked = spacing.mode === 'space';
+    $('sp-mode-kern').checked = spacing.mode === 'kern';
+    $('sp-pane-kern').hidden = spacing.mode !== 'kern';
+    if (!quiet) {
+      spacing.last = null;
+      $('sp-readout').textContent = SP_HINT;
+      renderSpacing();
+    }
+  }
+
+  function spacingKey() {
+    return Model.serializeFont(state.font) + '|' + (state.source ? state.source.key : '') + '|' + state.font.family;
+  }
+
+  async function ensureSpacingFont() {
+    if (spacing.loading) return;
+    const key = spacingKey();
+    if (key === spacing.key && spacing.family) { renderSpacing(); return; }
+    spacing.loading = true;
+    $('sp-status').textContent = 'Preparing the font from this project…';
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      if (typeof FontFace === 'undefined' || !document.fonts) throw new Error('this browser has no FontFace');
+      const bytes = TTF.buildTTF(state.font, { source: state.source || undefined });
+      spacing.counter += 1;
+      const family = 'FontCraftSpacing' + spacing.counter;
+      const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      const face = new FontFace(family, copy);
+      await face.load();
+      document.fonts.add(face);
+      if (spacing.face) { try { document.fonts.delete(spacing.face); } catch (err) { /* old face */ } }
+      spacing.face = face;
+      spacing.family = family;
+      spacing.key = key;
+      spacing.loading = false;
+      $('sp-status').textContent = 'Font ready: ' + bytes.length.toLocaleString('en-US') + ' bytes written from this project. ' +
+        (spacing.mode === 'kern' ? 'Drag a gap between two glyphs to set their kerning.' : 'Drag the gap after a glyph to set its advance width.');
+      renderSpacing();
+    } catch (err) {
+      spacing.loading = false;
+      spacing.face = null;
+      spacing.family = '';
+      spacing.key = '';
+      $('sp-status').textContent = 'The spacing font could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.';
+      renderSpacing();
+    }
+  }
+
+  function spacingScale() {
+    const upm = state.font.unitsPerEm || 1000;
+    const em = SP_SIZE;
+    const lineH = em * 1.4;
+    const asc = Math.max(0, state.font.ascender || 0) / upm;
+    const desc = Math.max(0, -(state.font.descender || 0)) / upm;
+    const half = Math.max(0, (lineH - (asc + desc) * em) / 2);
+    return { k: em / upm, lineH: lineH, baseline: half + asc * em };
+  }
+
+  function fmtSigned(n) {
+    return n > 0 ? '+' + n : String(n);
+  }
+
+  function spacingReadout(kind, i) {
+    const run = Spacing.layout(state.font, Spacing.textCps(spacing.text));
+    const item = run.items[i];
+    const out = $('sp-readout');
+    if (!item || !out) return false;
+    if (kind === 'space') {
+      out.textContent = charText(item.cp) + ' (' + item.name + ') · advance width ' + item.advance + ' units';
+    } else {
+      const next = run.items[i + 1];
+      if (!next) return false;
+      out.textContent = charText(item.cp) + ' ' + charText(next.cp) + ' (' + item.name + ' + ' + next.name + ') · kerning ' + fmtSigned(item.kern) + ' units';
+    }
+    spacing.last = { kind: kind, i: i };
+    return true;
+  }
+
+  function renderSpacing() {
+    const strip = $('sp-strip');
+    if (!strip) return;
+    Array.prototype.slice.call(strip.querySelectorAll('.sp-glyph, .sp-gap, .sp-empty')).forEach(function (el) { el.remove(); });
+    const run = Spacing.layout(state.font, Spacing.textCps(spacing.text));
+    const sc = spacingScale();
+    const familyCss = spacing.family ? '"' + spacing.family + '", serif' : 'Georgia, serif';
+    strip.style.height = Math.round(sc.lineH) + 'px';
+    const base = strip.querySelector('.sp-base');
+    if (base) base.style.top = Math.round(sc.baseline) + 'px';
+    const wrap = $('sp-strip-wrap');
+    const totalPx = (run.width + 120) * sc.k + 40;
+    strip.style.width = Math.max(totalPx, (wrap ? wrap.clientWidth : 600) - 34) + 'px';
+    const items = run.items;
+    items.forEach(function (item, i) {
+      const span = document.createElement('span');
+      span.className = 'sp-glyph';
+      span.style.left = (item.x * sc.k).toFixed(2) + 'px';
+      span.style.fontFamily = familyCss;
+      span.style.fontSize = SP_SIZE + 'px';
+      span.textContent = item.cp === 32 ? '\u00a0' : String.fromCodePoint(item.cp);
+      strip.appendChild(span);
+      const next = items[i + 1];
+      let handle = null;
+      if (spacing.mode === 'space') {
+        handle = { kind: 'space', x: (item.x + item.advance) * sc.k, label: 'Gap after ' + charText(item.cp) + ': advance width ' + item.advance };
+      } else if (next) {
+        handle = { kind: 'kern', x: (item.x + item.advance + item.kern / 2) * sc.k, label: 'Gap between ' + charText(item.cp) + ' and ' + charText(next.cp) + ': kerning ' + fmtSigned(item.kern) };
+      }
+      if (!handle) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sp-gap';
+      btn.style.left = handle.x.toFixed(2) + 'px';
+      btn.dataset.kind = handle.kind;
+      btn.dataset.i = String(i);
+      btn.title = handle.label;
+      btn.setAttribute('aria-label', handle.label);
+      strip.appendChild(btn);
+    });
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'hint sp-empty';
+      empty.textContent = 'This sample has no glyphs in this font. Type characters that the font has.';
+      strip.appendChild(empty);
+    }
+
+    // Kerning pair list.
+    const host = $('sp-pairs');
+    if (host) {
+      host.textContent = '';
+      const pairs = Array.isArray(state.font.kerning) ? state.font.kerning : [];
+      if (!pairs.length) {
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = 'No kerning pairs yet. Drag a gap in the strip, or pick two glyphs above and add them.';
+        host.appendChild(p);
+      }
+      pairs.forEach(function (pair) {
+        const row = document.createElement('div');
+        row.className = 'sp-pair';
+        const name = document.createElement('span');
+        name.className = 'sp-pair-name';
+        const lg = state.font.glyphs[pair.left];
+        const rg = state.font.glyphs[pair.right];
+        name.textContent = (lg && lg.cp !== null ? charText(lg.cp) : pair.left) + ' ' + (rg && rg.cp !== null ? charText(rg.cp) : pair.right) + '  ·  ' + pair.left + ' + ' + pair.right;
+        const val = document.createElement('input');
+        val.type = 'number';
+        val.className = 'sp-pair-val';
+        val.min = String(-Spacing.MAX_VALUE);
+        val.max = String(Spacing.MAX_VALUE);
+        val.step = '10';
+        val.value = String(pair.value);
+        val.setAttribute('aria-label', 'Kerning value for ' + pair.left + ' and ' + pair.right);
+        val.addEventListener('change', function () {
+          const before = Model.serializeFont(state.font);
+          Spacing.setKern(state.font, pair.left, pair.right, Number(val.value) || 0);
+          if (Model.serializeFont(state.font) !== before) remember(before);
+          afterChange();
+        });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn sp-pair-del';
+        del.textContent = '×';
+        del.title = 'Remove the pair ' + pair.left + ' ' + pair.right;
+        del.setAttribute('aria-label', del.title);
+        del.addEventListener('click', function () {
+          const before = Model.serializeFont(state.font);
+          Spacing.setKern(state.font, pair.left, pair.right, 0);
+          if (Model.serializeFont(state.font) !== before) remember(before);
+          afterChange();
+        });
+        row.appendChild(name);
+        row.appendChild(val);
+        row.appendChild(del);
+        host.appendChild(row);
+      });
+    }
+    // Keep the readout in step with undo, redo and other edits.
+    if (spacing.last && !spacingReadout(spacing.last.kind, spacing.last.i)) {
+      spacing.last = null;
+      $('sp-readout').textContent = SP_HINT;
+    }
+  }
+
+  function spacingDragStart(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('.sp-gap') : null;
+    if (!btn || (e.button !== undefined && e.button !== 0)) return;
+    const i = Number(btn.dataset.i) || 0;
+    const kind = btn.dataset.kind === 'kern' ? 'kern' : 'space';
+    const run = Spacing.layout(state.font, Spacing.textCps(spacing.text));
+    const item = run.items[i];
+    const next = run.items[i + 1];
+    if (!item || (kind === 'kern' && !next)) return;
+    e.preventDefault();
+    spacingDrag = {
+      kind: kind, i: i, startX: e.clientX,
+      startValue: kind === 'space' ? item.advance : item.kern,
+      left: item.name, right: next ? next.name : '', cp: item.cp,
+      before: Model.serializeFont(state.font), moved: false
+    };
+    btn.classList.add('dragging');
+    window.addEventListener('pointermove', spacingDragMove);
+    window.addEventListener('pointerup', spacingDragEnd);
+    window.addEventListener('pointercancel', spacingDragEnd);
+    spacingDragMove(e);
+  }
+
+  function spacingDragMove(e) {
+    if (!spacingDrag) return;
+    const dx = Math.round((e.clientX - spacingDrag.startX) / spacingScale().k);
+    if (dx === 0 && !spacingDrag.moved) { spacingReadout(spacingDrag.kind, spacingDrag.i); return; }
+    spacingDrag.moved = true;
+    if (spacingDrag.kind === 'space') {
+      Model.setAdvance(state.font, spacingDrag.cp, clamp(spacingDrag.startValue + dx, 0, Model.LIMITS.advance));
+    } else {
+      Spacing.setKern(state.font, spacingDrag.left, spacingDrag.right, spacingDrag.startValue + dx);
+    }
+    renderSpacing();
+    const again = $('sp-strip').querySelector('.sp-gap[data-i="' + spacingDrag.i + '"][data-kind="' + spacingDrag.kind + '"]');
+    if (again) again.classList.add('dragging');
+    spacingReadout(spacingDrag.kind, spacingDrag.i);
+  }
+
+  function spacingDragEnd() {
+    window.removeEventListener('pointermove', spacingDragMove);
+    window.removeEventListener('pointerup', spacingDragEnd);
+    window.removeEventListener('pointercancel', spacingDragEnd);
+    if (!spacingDrag) return;
+    const drag = spacingDrag;
+    spacingDrag = null;
+    if (drag.moved && Model.serializeFont(state.font) !== drag.before) {
+      remember(drag.before);
+      afterChange();
+    } else {
+      renderSpacing();
+    }
+  }
+
+  function spacingKeydown(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('.sp-gap') : null;
+    if (!btn) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 1 : 10) * (e.key === 'ArrowRight' ? 1 : -1);
+    const kind = btn.dataset.kind === 'kern' ? 'kern' : 'space';
+    const i = Number(btn.dataset.i) || 0;
+    const run = Spacing.layout(state.font, Spacing.textCps(spacing.text));
+    const item = run.items[i];
+    const next = run.items[i + 1];
+    if (!item || (kind === 'kern' && !next)) return;
+    const before = Model.serializeFont(state.font);
+    if (kind === 'space') Model.setAdvance(state.font, item.cp, clamp(item.advance + step, 0, Model.LIMITS.advance));
+    else Spacing.setKern(state.font, item.name, next.name, item.kern + step);
+    if (Model.serializeFont(state.font) !== before) {
+      remember(before);
+      afterChange();
+      const again = $('sp-strip') ? $('sp-strip').querySelector('.sp-gap[data-i="' + i + '"][data-kind="' + kind + '"]') : null;
+      if (again) again.focus();
+      spacingReadout(kind, i);
+    }
+  }
+
+  function addSpacingPair() {
+    const left = $('sp-pair-left').value;
+    const right = $('sp-pair-right').value;
+    const value = Number($('sp-pair-value').value) || 0;
+    if (!left || !right) return;
+    if (value === 0) { flash('Type a kerning value that is not 0.'); return; }
+    const before = Model.serializeFont(state.font);
+    const set = Spacing.setKern(state.font, left, right, value);
+    if (set === null) { flash('That pair cannot be added (unknown glyph, or the pair list is full).'); return; }
+    if (Model.serializeFont(state.font) !== before) { remember(before); afterChange(); }
+    spacing.last = null;
+    $('sp-readout').textContent = left + ' + ' + right + ' · kerning ' + fmtSigned(set) + ' units';
   }
 
   // ---- geometry helpers ----
@@ -2785,6 +3146,7 @@
     updateRibbon();
     drawGlyphCanvas();
     scheduleTracePreview();
+    if (spacingOpen()) ensureSpacingFont();
   }
 
   function updateInspectorTrace() {
@@ -2828,9 +3190,12 @@
   $('picture-remove-btn').addEventListener('click', removePicture);
   $('trace-btn').addEventListener('click', traceNow);
   $('preview-btn').addEventListener('click', openPreview);
+  $('spacing-btn').addEventListener('click', openSpacing);
   $('import-font-btn').addEventListener('click', function () { $('font-file').click(); });
   $('font-file').addEventListener('change', function () { importFontFile($('font-file')); });
-  $('export-ttf-btn').addEventListener('click', exportTTF);
+  $('export-ttf-btn').addEventListener('click', function () { exportFont('ttf'); });
+  $('export-woff-btn').addEventListener('click', function () { exportFont('woff'); });
+  $('export-woff2-btn').addEventListener('click', function () { exportFont('woff2'); });
   $('subtract-btn').addEventListener('click', subtractShape);
   $('intersect-btn').addEventListener('click', intersectShapes);
   $('exclude-btn').addEventListener('click', excludeShapes);
@@ -2909,6 +3274,33 @@
   $('pv-close').addEventListener('click', function () {
     const dlg = $('preview-dialog');
     if (dlg && dlg.open) dlg.close();
+  });
+
+  // Spacing and kerning dialog.
+  $('sp-sample').addEventListener('input', function () {
+    spacing.text = $('sp-sample').value;
+    renderSpacing();
+  });
+  $('sp-mode-space').addEventListener('change', function () { setSpacingMode('space'); });
+  $('sp-mode-kern').addEventListener('change', function () { setSpacingMode('kern'); });
+  $('sp-strip').addEventListener('pointerdown', spacingDragStart);
+  $('sp-strip').addEventListener('keydown', spacingKeydown);
+  $('sp-pair-add').addEventListener('click', addSpacingPair);
+  $('sp-close').addEventListener('click', function () {
+    const dlg = $('spacing-dialog');
+    if (dlg && dlg.open) dlg.close();
+  });
+  $('spacing-dialog').addEventListener('close', function () {
+    if (spacingDrag) spacingDragEnd();
+  });
+  // Undo and redo work inside the dialog even when a text field has focus.
+  $('spacing-dialog').addEventListener('keydown', function (e) {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = (e.key || '').toLowerCase();
+    if (!mod || (key !== 'z' && key !== 'y')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (key === 'y' || e.shiftKey) redo(); else undo();
   });
   $('zoom-out').addEventListener('click', function () { zoomBy(-1); });
   $('zoom-in').addEventListener('click', function () { zoomBy(1); });

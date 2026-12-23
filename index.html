@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=5">
+<link rel="stylesheet" href="css/fontcraft.css?v=6">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"></span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 7</span></span>
     </div>
   </header>
 
@@ -44,6 +44,7 @@
       <button class="btn" type="button" id="import-font-btn" title="Open a .ttf or .otf font for editing in vector mode">Import font…</button>
       <button class="btn" type="button" id="craft-tab-btn" title="Fonts used by the other Craft apps">Craft Fonts</button>
       <button class="btn" type="button" id="preview-btn" title="Preview the font: Tester, Waterfall and Compare">Preview…</button>
+      <button class="btn" type="button" id="spacing-btn" title="Set advance widths and kerning pairs by eye">Spacing…</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Draw</span>
@@ -63,7 +64,8 @@
     <div class="ribbon-group">
       <span class="ribbon-label">Export</span>
       <button class="btn" type="button" id="export-ttf-btn" title="Write a TrueType (.ttf) font from this project and check that the browser loads it">TTF</button>
-      <button class="btn" type="button" disabled title="WOFF2 export comes later">WOFF2</button>
+      <button class="btn" type="button" id="export-woff-btn" title="Write a WOFF web font (.woff) and check that the browser loads it">WOFF</button>
+      <button class="btn" type="button" id="export-woff2-btn" title="Write a WOFF2 web font (.woff2) and check that the browser loads it">WOFF2</button>
     </div>
   </nav>
 
@@ -180,7 +182,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 5</span>
+    <span id="status-build">Build 6</span>
   </footer>
 </div>
 
@@ -217,8 +219,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, preview the font in words and at sizes, and export a real <code>.ttf</code> font. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 5</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye, preview the font in words and at sizes, and export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 6</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -260,18 +262,48 @@
   <menu><button class="btn" type="button" id="pv-close">Close</button></menu>
 </dialog>
 
+<dialog class="dialog dialog-wide" id="spacing-dialog" aria-labelledby="spacing-title">
+  <div class="pv-head">
+    <h2 id="spacing-title">Spacing and kerning</h2>
+    <label class="pv-sample-field"><span>Sample</span><input id="sp-sample" type="text" maxlength="60" value="Hamburgefonstiv" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="pv-controls">
+    <label class="check"><input type="radio" name="sp-mode" id="sp-mode-space" value="space" checked><span>Spacing: drag the gap after a glyph to set its advance width</span></label>
+    <label class="check"><input type="radio" name="sp-mode" id="sp-mode-kern" value="kern"><span>Kerning: drag the gap between two glyphs to set their pair</span></label>
+  </div>
+  <p class="hint pv-status" id="sp-status" role="status">Open Spacing to load the font from this project.</p>
+  <div class="sp-strip-wrap" id="sp-strip-wrap">
+    <div class="sp-strip" id="sp-strip"><div class="sp-base" aria-hidden="true"></div></div>
+  </div>
+  <p class="sp-readout" id="sp-readout">Drag a gap handle. Arrow keys move it by 10 units (Shift: 1).</p>
+  <section class="sp-pane" id="sp-pane-kern" hidden>
+    <h3 class="sp-h">Kerning pairs</h3>
+    <div class="sp-add">
+      <label class="pv-ctl"><span>Left</span><select id="sp-pair-left" aria-label="Left glyph"></select></label>
+      <label class="pv-ctl"><span>Right</span><select id="sp-pair-right" aria-label="Right glyph"></select></label>
+      <label class="pv-ctl"><span>Value</span><input id="sp-pair-value" type="number" min="-2000" max="2000" step="10" value="-40"></label>
+      <button class="btn" type="button" id="sp-pair-add">Add pair</button>
+    </div>
+    <div class="sp-pairs" id="sp-pairs"></div>
+  </section>
+  <menu><button class="btn" type="button" id="sp-close">Close</button></menu>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,application/json,font/ttf,font/otf" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf,application/octet-stream" hidden>
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
 <script src="js/model.js?v=3"></script>
 <script src="js/sfnt.js?v=3"></script>
-<script src="js/ttf.js?v=3"></script>
+<script src="js/ttf.js?v=6"></script>
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
 <script src="js/vector.js?v=5"></script>
 <script src="js/curve.js?v=5"></script>
 <script src="js/trace.js?v=5"></script>
 <script src="js/craft-fonts.js?v=3"></script>
 <script src="js/view.js?v=4"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/vendor/brotli-encode.js?v=6"></script>
+<script src="js/woff.js?v=6"></script>
+<script src="js/spacing.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>

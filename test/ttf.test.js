@@ -233,3 +233,48 @@ test('TTF from a source font: keeps glyph order, replaces edited glyphs, adds ne
   assert.equal(back.unitsPerEm, 1000);
   assert.equal(back.licence, 'OFL');
 });
+
+test('TTF kern table: version 0, format 0, pairs in glyph-id order', () => {
+  const font = sampleFont();
+  font.kerning = [
+    { left: 'V', right: 'A', value: 40 },
+    { left: 'A', right: 'V', value: -60 },
+    { left: 'T', right: 'o', value: -30 },
+    { left: 'A', right: 'X', value: 0 }
+  ];
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const dir = readDirectory(bytes);
+  assert.equal(dir.num, 11, 'ten tables plus kern');
+  assert.ok(dir.tables.kern);
+  const parse = Sfnt.parse(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const k = dir.tables.kern;
+  assert.equal(view.getUint16(k.offset, false), 0, 'kern version');
+  assert.equal(view.getUint16(k.offset + 2, false), 1, 'one subtable');
+  assert.equal(view.getUint16(k.offset + 6, false), 14 + 3 * 6, 'subtable length');
+  assert.equal(view.getUint16(k.offset + 8, false), 0x0001, 'coverage: format 0, horizontal');
+  assert.equal(view.getUint16(k.offset + 10, false), 3, 'three pairs (the 0 pair is dropped)');
+  const gids = {
+    AV: [parse.gidForCp(65), parse.gidForCp(86)],
+    VA: [parse.gidForCp(86), parse.gidForCp(65)],
+    To: [parse.gidForCp(84), parse.gidForCp(111)]
+  };
+  const expected = Object.values(gids).map(([l, r]) => ({ key: l * 65536 + r, l, r })).sort((a, b) => a.key - b.key);
+  const values = { AV: -60, VA: 40, To: -30 };
+  for (let i = 0; i < 3; i++) {
+    const o = k.offset + 18 + i * 6;
+    assert.equal(view.getUint16(o, false), expected[i].l, 'left glyph id, sorted');
+    assert.equal(view.getUint16(o + 2, false), expected[i].r, 'right glyph id, sorted');
+    const name = Object.keys(gids).find((key) => gids[key][0] === expected[i].l && gids[key][1] === expected[i].r);
+    assert.equal(view.getInt16(o + 4, false), values[name], name + ' value');
+  }
+});
+
+test('TTF kern table: a pair on an unknown glyph is skipped and an empty list writes no table', () => {
+  const font = sampleFont();
+  font.kerning = [{ left: 'A', right: 'nope', value: -50 }];
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  assert.equal(readDirectory(bytes).num, 10, 'no usable pair: no kern table');
+  const plain = Model.createFont({ family: 'No Kern' });
+  assert.equal(readDirectory(TTF.buildTTF(plain, { now: new Date(0) })).num, 10);
+});

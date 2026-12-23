@@ -2,15 +2,15 @@
 
 FontCraft is an offline font studio and creation tool in the browser. Draw letters, set their spacing, import real `.ttf` and `.otf` fonts to edit in vector mode, and export installable `.ttf` fonts for the Craft apps.
 
-**Status: Build 5 — the image and curve tools from VectorCraft (storytold/vectorcraft): picture guide, Image Trace, Curve tool, Add / Convert / Delete point, Simplify, Pathfinder booleans, Flip and Rotate; and the glyph tools from ABDCraft (storytold/fontcraft): cell size, cell copy menu, Preview dialog with Tester, Waterfall and Compare.** The shell follows the PressCraft studio base: top bar, menu bar, ribbon, status line, character grid, canvas desk, inspector and bottom status bar.
+**Status: Build 6 — `.woff` and `.woff2` export, spacing and kerning tools.** Build 5 added the image and curve tools from VectorCraft (storytold/vectorcraft): picture guide, Image Trace, Curve tool, Add / Convert / Delete point, Simplify, Pathfinder booleans, Flip and Rotate; and the glyph tools from ABDCraft (storytold/fontcraft): cell size, cell copy menu, Preview dialog with Tester, Waterfall and Compare. The shell follows the PressCraft studio base: top bar, menu bar, ribbon, status line, character grid, canvas desk, inspector and bottom status bar.
 
 Open `index.html` in Chrome or Edge. Double-click works: the page needs no server and no internet. (The first download of a Craft Fonts entry needs a network link.)
 
 ## What works now
 
 - **Desktop chrome (Build 4):**
-  - **Menu bar:** File (New font, Open…, Save, Import font…, Craft Fonts, Import picture…, Export TTF, Export WOFF2), Edit (Undo, Redo, Add character…, Delete picked point, Reverse outline, Remove overlap, Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip vertical, Rotate 90° clockwise), View (Zoom in, Zoom out, Fit glyph, Characters tab, Craft Fonts tab, Find a character, Preview…), Tools (Select, Pen, Curve, Add point, Convert point, Delete point, Rectangle, Ellipse, Erase) and Help (Keyboard shortcuts, About FontCraft). Hover over another menu while one is open to switch; `Esc` or a click outside closes it. Items that need history or a picked point stay off until they can run.
-  - **Ribbon:** starts with a History group with undo and redo arrow buttons, then Characters (add, import picture), Font (import font, Craft Fonts, Preview…), Draw (Select, Pen, Curve, Add point, Convert, Delete point, Shape with kind, Erase) and Export. The ribbon wraps onto more rows on narrow screens.
+  - **Menu bar:** File (New font, Open…, Save, Import font…, Craft Fonts, Import picture…, Export TTF, Export WOFF, Export WOFF2), Edit (Undo, Redo, Add character…, Delete picked point, Reverse outline, Remove overlap, Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip vertical, Rotate 90° clockwise, Spacing and kerning…), View (Zoom in, Zoom out, Fit glyph, Characters tab, Craft Fonts tab, Find a character, Preview…), Tools (Select, Pen, Curve, Add point, Convert point, Delete point, Rectangle, Ellipse, Erase) and Help (Keyboard shortcuts, About FontCraft). Hover over another menu while one is open to switch; `Esc` or a click outside closes it. Items that need history or a picked point stay off until they can run.
+  - **Ribbon:** starts with a History group with undo and redo arrow buttons, then Characters (add, import picture), Font (import font, Craft Fonts, Preview…, Spacing…), Draw (Select, Pen, Curve, Add point, Convert, Delete point, Shape with kind, Erase) and Export (TTF, WOFF, WOFF2). The ribbon wraps onto more rows on narrow screens.
   - **Status line under the ribbon:** the tool hint and short messages (imports, export result, errors).
   - **Bottom bar:** the picked glyph (character, code point, name, advance, shapes, points), the font summary (family, style, units per em), the scale controls and the build label.
   - **Scale and Fit:** `−` / `+` step the zoom by 25% (25%–800%); the percent readout or **Fit** (`F`, `Ctrl+0`) fits the glyph box on screen again. `Ctrl+=` / `Ctrl+−` zoom from the keyboard, `Ctrl+wheel` zooms at the pointer, the wheel and `Shift+wheel` move the view, and `Space`+drag or middle drag pans so any part of the glyph can be reached.
@@ -27,12 +27,14 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
   - OpenType CFF (`.otf`) cubic curves become quadratic vector nodes; every curve stays within 0.25 font units of the original. Nothing is rasterized and nothing is flattened to polygons.
   - The font keeps its own units per em, metrics, family, style, designer and licence. The canvas box follows those metrics (2048-unit fonts fit too).
   - The source font bytes stay in this browser (IndexedDB). The project holds only the glyphs you edit or add, so a 65,535-glyph font is a small project. **TTF** merges your glyphs back into the source font.
-- **Export TTF** (ribbon): writes `<family>.ttf` with ten tables (`OS/2 cmap glyf head hhea hmtx loca maxp name post`), checksums, `cmap` format 4 and/or format 12 (above the BMP, or for large scattered maps), designer (`name` ID 9) and licence (ID 13) records. The browser then loads the bytes with `FontFace`; the status line shows the file name, byte size, table count, glyph counts and **Font check: pass** (or the error).
+- **Spacing and kerning (Build 6):** **Spacing…** (Font group of the ribbon, Edit menu) opens a dialog with a strip of the sample text (`Hamburgefonstiv` at start; type any text in **Sample**) drawn with a font written from the project. **Spacing** mode: drag the pink gap after a glyph to set its advance width. **Kerning** mode: drag the gap between two glyphs to set the pair value; a value of 0 removes the pair. Under the strip: a readout of the value, the **Kerning pairs** list (each pair with a value field and ×) and **Left** / **Right** / **Value** / **Add pair** for a pair that is not in the sample. Arrow keys move a focused gap handle by 10 units (Shift: 1). One drag is one undo step; `Ctrl+Z` / `Ctrl+Shift+Z` also work inside the dialog. The pairs are saved in the project (`kerning`) and written to the font as a `kern` table.
+- **Export TTF** (ribbon, File menu): writes `<family>.ttf` with ten tables (`OS/2 cmap glyf head hhea hmtx loca maxp name post`), plus `kern` when the font has kerning pairs (eleven tables), checksums, `cmap` format 4 and/or format 12 (above the BMP, or for large scattered maps), designer (`name` ID 9) and licence (ID 13) records. The browser then loads the bytes with `FontFace`; the status line shows the file name, byte size, table count, glyph counts, kerning pair count, **Font check: pass** (or the error) and where the file goes for the Craft apps: the **Craft Fonts store** ("Craft Fonts" on macOS and Windows, "craft-fonts" under `XDG_DATA_HOME` on Linux).
+- **Export WOFF and WOFF2 (Build 6):** the same font in a web container. `.woff` holds the tables with zlib compression per table (`CompressionStream('deflate')`; a table that does not get smaller is stored as it is). `.woff2` holds one Brotli stream of all tables; the encoder is `js/vendor/brotli-encode.js` (npm `brotli` 1.3.3, MIT, 707 KB, bundled into one classic script). Both downloads are checked with `FontFace` too ("Font check: pass").
 - **Inspector** (right): character, codepoint, glyph name, advance width, outline count, side bearings; **Reverse outline** (the picked outline, or the only outline), **Remove overlap**, **Subtract**, **Intersect**, **Exclude**, **Simplify**, **Flip H**, **Flip V**, **Rotate 90°**; family, style, designer, licence and metrics; a **Source font** block; a **Picture and Image Trace** block.
 - **Remove overlap** uses the polygon clipper from the Craft plugins: `js/vendor/craft-polyclip.js` is PluginsCraft's `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT). Curves are flattened only for the clipping sum, at 0.15 font units; the result is written back as on-curve vector nodes, outer shapes clockwise and holes counter-clockwise.
-- **Undo / redo:** buttons and `Ctrl+Z` / `Ctrl+Shift+Z`. Export never changes the project.
+- **Undo / redo:** buttons and `Ctrl+Z` / `Ctrl+Shift+Z` (also inside the Spacing dialog). Export never changes the project.
 - **Autosave** in this browser (`fontcraft.project.v1`, plus the source font in IndexedDB `fontcraft` → `sources`). **Save** writes `<family>.fontcraft.json`; **Open…** reads a project or a font file; **New** starts a blank font. `Ctrl+S` saves.
-- Not yet: `.woff`/`.woff2` export and spacing and kerning tools (Build 6); start screen, starter sets and sending a font to `craft-fonts` (Build 7). Font collections (`.ttc`) and `.woff`/`.woff2` input are refused with a clear note. From VectorCraft's image tools, only the Black and White half of Image Trace fits a one-colour glyph: colour tracing, gradients, strokes, live shapes and variable axes are left out.
+- Not yet: sending a font to `craft-fonts` from the app, the start screen, starter sets and `AGENTS.md` (Build 7). Font collections (`.ttc`) and `.woff`/`.woff2` input are refused with a clear note. From VectorCraft's image tools, only the Black and White half of Image Trace fits a one-colour glyph: colour tracing, gradients, strokes, live shapes and variable axes are left out. Kerning is written as a legacy `kern` table (no OpenType `GPOS` features yet).
 
 ## The plan
 
@@ -46,8 +48,8 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
 | 2 | Pen, points, shapes, eraser, undo, autosave, `.fontcraft.json` save/open |
 | 3 | TTF export with `FontFace` check; TTF/OTF import with source-backed vector editing; the Craft Fonts catalog; designer/licence; Reverse outline; Remove overlap with the plugin polygon clipper |
 | 4 | Desktop chrome: menu bar, ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs |
-| 5 (this build) | Image and curve tools from VectorCraft: picture guide, Image Trace, Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude), Flip, Rotate 90°; glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) |
-| 6 | `.woff` / `.woff2` export, spacing and kerning |
+| 5 | Image and curve tools from VectorCraft: picture guide, Image Trace, Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude), Flip, Rotate 90°; glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) |
+| 6 (this build) | `.woff` and `.woff2` export, spacing and kerning tools (`kern` table), the Craft Fonts store named in the export text |
 | 7 | Send to `craft-fonts`, start screen, starter sets, `AGENTS.md` |
 
 ## Files
@@ -56,11 +58,14 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
     css/fontcraft.css       one stylesheet
     js/model.js             the font project document and shape helpers
     js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours
-    js/ttf.js               writes a .ttf: ten tables, checksums, source merge
+    js/ttf.js               writes a .ttf: ten tables (+ kern), checksums, source merge
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
+    js/woff.js              writes .woff (zlib per table) and .woff2 (Brotli) from the TTF
+    js/spacing.js           spacing and kerning math: pairs, sample layout
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
+    js/vendor/brotli-encode.js   Brotli encoder from npm brotli 1.3.3 (MIT), for WOFF2
     js/craft-fonts.js       the xoxide101/craft-fonts catalog at a pinned commit
     js/view.js              zoom and pan math (font box layout on the canvas)
     js/app.js               the studio: tools, canvas, history, storage, inspector, import/export
@@ -68,10 +73,12 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
     launcher.json           entry for the Craft Hub
     test/model.test.js      22 tests for the font model
     test/sfnt.test.js       6 tests for the font reader (glyf, composites, CFF, round trip)
-    test/ttf.test.js        10 tests for the TTF writer
+    test/ttf.test.js        12 tests for the TTF writer (incl. kern)
     test/vector.test.js     8 tests for the plugin clipper wrapper (overlap, subtract, intersect, exclude)
     test/curve.test.js      10 tests for the curve and path tools
     test/trace.test.js      7 tests for Image Trace
+    test/woff.test.js       5 tests for WOFF and WOFF2
+    test/spacing.test.js    6 tests for spacing and kerning
     test/view.test.js       7 tests for the zoom and pan math
     docs/SPEC.md            product spec and short plan
     docs/TTF-PLAN.md        TrueType (.ttf) export notes, as built
@@ -82,8 +89,8 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
 
     open index.html                 # double-click it, or:
     python3 -m http.server 8000     # then open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/view.js js/app.js; do node --check "$f"; done
-    npm test                        # node --test: 70 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/view.js js/woff.js js/spacing.js js/app.js; do node --check "$f"; done
+    npm test                        # node --test: 83 tests
 
 ## How fonts move
 

@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.5, Build 5 (image and curve tools from VectorCraft, glyph tools from ABDCraft), December 23, 2026.
+Status: concept v0.6, Build 6 (WOFF and WOFF2 export, spacing and kerning tools), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -58,7 +58,7 @@ does not list a bitmap-only font with no outlines.)
   Waterfall, Tester, Compare (2–6 families, rows or columns) with **Guides**
   (baseline, x-height, cap-height), and sample text and size in the toolbar.
 - **Web use:** CSS `@font-face` copy and a web font kit with CSS and files
-  (Build 4, with the `.woff2` export).
+  (`.woff2` export in Build 6).
 
 Its code is Rust desktop code, so no code is copied. Its name FontCraft is
 shared with the ArtCraft app; our repo is `xoxide101/fontcraft`.
@@ -127,19 +127,20 @@ glyphs appended).
 
 - **Top bar:** logo, project name, Offline pill, build badge.
 - **Menu bar:** File (New font, Open…, Save, Import font…, Craft Fonts,
-  Import picture…, Export TTF, Export WOFF2), Edit (Undo, Redo, Add
-  character…, Delete picked point, Reverse outline, Remove overlap, Subtract,
-  Intersect, Exclude, Simplify outline, Flip horizontal, Flip vertical,
-  Rotate 90° clockwise), View (Zoom in, Zoom out, Fit glyph, Characters tab,
+  Import picture…, Export TTF, Export WOFF, Export WOFF2), Edit (Undo, Redo,
+  Add character…, Delete picked point, Reverse outline, Remove overlap,
+  Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
+  vertical, Rotate 90° clockwise, Spacing and kerning…), View (Zoom in, Zoom
+  out, Fit glyph, Characters tab,
   Craft Fonts tab, Find a character, Preview…), Tools (Select, Pen, Curve,
   Add point, Convert point, Delete point, Rectangle, Ellipse, Erase), Help
   (Keyboard shortcuts, About FontCraft). Hover switches an open menu; Esc or
   a click outside closes it. Items that need history or a picked point are
   off until they can run.
 - **Ribbon:** History (undo and redo arrow buttons), Characters (add,
-  import picture), Font (import font, Craft Fonts, Preview…), Draw (select,
-  pen, curve, add point, convert, delete point, shape with kind, eraser),
-  Export (TTF, WOFF2). The ribbon wraps onto more rows on narrow screens, and
+  import picture), Font (import font, Craft Fonts, Preview…, Spacing…), Draw
+  (select, pen, curve, add point, convert, delete point, shape with kind,
+  eraser), Export (TTF, WOFF, WOFF2). The ribbon wraps onto more rows on narrow screens, and
   a group wraps its own buttons when it alone is wider than the screen.
 - **Status line (under the ribbon):** the tool hint and short messages:
   imports, export result, errors.
@@ -179,12 +180,18 @@ glyphs appended).
   sizes 8, 9, 10, 11, 12, 14, 16, 18, 21, 24, 28, 32, 36, 48, 60, 72, 96,
   120 pt) and **Compare** (this font against its source font, side by side,
   with guides). The preview font is written from the project with
-  `js/ttf.js` and loaded with `FontFace`.
+  `js/ttf.js` and loaded with `FontFace`. **Spacing…** (Build 6): a strip of
+  a sample text drawn with a font written from the project; **Spacing** mode
+  drags the gap after a glyph to set its advance width, **Kerning** mode
+  drags the gap between two glyphs to set the pair value (0 removes it); the
+  pair list has value fields and ×, and Left / Right / Value / Add pair adds
+  a pair. Arrow keys move a focused handle by 10 units (Shift: 1). One drag =
+  one undo step; `Ctrl+Z` / `Ctrl+Shift+Z` work inside the dialog.
 - **Start screen:** blank font, or start from a starter set (later).
 
 ## 5. Tools
 
-Built in Builds 2–5 (marked ✓); the rest come in later builds.
+Built in Builds 2–6 (marked ✓); the rest come in later builds.
 
 1. ✓ **Select / move:** click a point and drag it; Delete removes it.
 2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
@@ -230,8 +237,10 @@ Built in Builds 2–5 (marked ✓); the rest come in later builds.
     named HTML entities are taken as a list.
 12. **Metrics:** advance width, family, designer and licence edit now; sliders
     that move the metric lines for the whole font come later.
-13. **Spacing** (Build 6): a row of glyphs to set advances by eye; kerning
-    pairs.
+13. ✓ **Spacing and kerning (Build 6):** a strip of glyphs to set advances
+    by eye and pairs by dragging the gap between two glyphs; a pair list
+    with value fields, remove and add. Pairs are saved in the project
+    (`kerning`) and written to the font as a `kern` table.
 14. ✓ **Undo / redo:** one step per action (120 steps). Export never touches
     the project.
 15. ✓ **Zoom and pan (Build 4):** 25%–800% in 25% steps from the bottom bar,
@@ -246,18 +255,28 @@ Built in Builds 2–5 (marked ✓); the rest come in later builds.
 
 - **`.ttf` (Build 3, built):** TrueType file written in the page. Tables:
   `head`, `hhea`, `maxp`, `OS/2`, `hmtx`, `cmap` (format 4 and/or format 12),
-  `loca`, `glyf`, `name` (including designer and licence), `post`. Quadratic
-  contours map straight from the model; unchanged source-font glyphs are
-  copied raw; CFF source glyphs are converted to quadratic contours. The
-  notes are in [TTF-PLAN.md](TTF-PLAN.md).
+  `loca`, `glyf`, `name` (including designer and licence), `post`, and `kern`
+  (Build 6) when the project has kerning pairs. Quadratic contours map
+  straight from the model; unchanged source-font glyphs are copied raw; CFF
+  source glyphs are converted to quadratic contours. The notes are in
+  [TTF-PLAN.md](TTF-PLAN.md).
+- **`kern` table (Build 6, built):** version 0, one horizontal format 0
+  subtable; pairs sorted by glyph id; pairs with the value 0 and pairs whose
+glyphs are not in the font are skipped. No table when there are no pairs.
 - **Check:** load the bytes with the browser's `FontFace` API (`face.load()`).
   The status line shows `Font check: pass` or the failure. A font that cannot
-  load is not done.
-- **`.woff` (Build 6):** the same tables in a WOFF 1 container; zlib
-  compression is built into the browser (`CompressionStream('deflate')`).
-- **`.woff2` (Build 6):** WOFF2 container; it needs Brotli compression. Plan:
-  vendor a small Brotli encoder, or write WOFF2 only where Brotli is
-  available. Decide in Build 6; until then WOFF covers every browser.
+  load is not done. TTF, WOFF and WOFF2 all go through this check.
+- **`.woff` (Build 6, built):** the same tables in a WOFF 1.0 container;
+  zlib per table through `CompressionStream('deflate')` (a table that does
+  not get smaller is stored as it is).
+- **`.woff2` (Build 6, built):** WOFF2 container with the 63 known tags,
+  UIntBase128 lengths, null transforms (`glyf` and `loca` version 3, others
+  version 0) and one Brotli stream of all tables, padded to 4 bytes. The
+  Brotli encoder is `js/vendor/brotli-encode.js` (npm `brotli` 1.3.3, MIT,
+  about 707 KB; one classic script, no network). This closes open question 3.
+- **Export text:** the status line names the Craft Fonts store as the place
+  for the Craft apps: "Craft Fonts" on macOS and Windows, "craft-fonts" under
+  `XDG_DATA_HOME` on Linux.
 - **Font package for the Craft apps:** a folder with `.ttf` + `.woff2` and a
   small `fonts.css` (`@font-face` lines), ready for `xoxide101/craft-fonts`.
 
@@ -278,8 +297,8 @@ Built in Builds 2–5 (marked ✓); the rest come in later builds.
 | **2** | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
 | **3** | `.ttf` export with `FontFace` check; TTF/OTF import with source-backed vector editing; Craft Fonts catalog (7 files of `craft-fonts`); designer and licence; Reverse outline; Remove overlap with the plugin clipper | A real font imports, edits on the canvas and exports to a `.ttf` that passes the browser's `FontFace` load |
 | **4** | Desktop chrome: menu bar (File, Edit, View, Tools, Help), ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs | The studio has the usual menu, ribbon, status line and zoom controls; a real glyph zooms and pans on the canvas |
-| **5** (this build) | Image and curve tools from VectorCraft: picture guide, Image Trace (6 presets, Threshold, Paths, Corners, Noise, Snap, live preview), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude, Unite), Flip H/V, Rotate 90°. Glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) | A picture traces to glyph outlines; points can be added, converted and deleted; shapes subtract, intersect and exclude; a glyph copies as character, code point, HTML entity or name; the Preview dialog shows the font in Tester, Waterfall and Compare |
-| 6 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
+| **5** | Image and curve tools from VectorCraft: picture guide, Image Trace (6 presets, Threshold, Paths, Corners, Noise, Snap, live preview), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude, Unite), Flip H/V, Rotate 90°. Glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) | A picture traces to glyph outlines; points can be added, converted and deleted; shapes subtract, intersect and exclude; a glyph copies as character, code point, HTML entity or name; the Preview dialog shows the font in Tester, Waterfall and Compare |
+| **6** (this build) | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
 | 7 | Send to `craft-fonts`; start screen and starter sets; `AGENTS.md` | A new user can make a first font without help |
 
 ## 9. Open questions
@@ -290,7 +309,9 @@ Built in Builds 2–5 (marked ✓); the rest come in later builds.
 2. **Outlines:** import reads TrueType and CFF (cubics become quadratic
    nodes within 0.25 unit); export writes TrueType only. Writing CFF/`.otf`
    stays open — add it only if a later build needs it.
-3. **WOFF2:** which Brotli encoder to vendor, and its licence and size?
+3. **WOFF2:** closed in Build 6 — npm `brotli` 1.3.3 (MIT, JavaScript port) is
+   vendored as `js/vendor/brotli-encode.js`, about 707 KB in one classic
+   script.
 4. **Font library:** should FontCraft also preview and manage existing fonts,
    or only create new ones? Plan: create first.
 5. **Craft apps:** how a finished font reaches `craft-fonts` — a commit from

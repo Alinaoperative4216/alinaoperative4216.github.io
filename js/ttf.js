@@ -1,7 +1,8 @@
 /* FontCraft — write a TrueType font (js/ttf.js).
  *
  * buildTTF(font, options) -> Uint8Array, ten tables, no library, offline:
- * OS/2, cmap, glyf, head, hhea, hmtx, loca, maxp, name, post.
+ * OS/2, cmap, glyf, head, hhea, hmtx, loca, maxp, name, post; plus a `kern`
+ * table (format 0) when the project has kerning pairs.
  *
  * - A drawn font (font.glyphs) writes .notdef and every glyph with a
  *   codepoint, in codepoint order. A single contour drawn counter-clockwise
@@ -586,6 +587,59 @@
 
   // ---- assembly ----
 
+  /* kern table (version 0, one horizontal format 0 subtable) from the
+   * project's kerning pairs. Pairs are matched by the codepoint of each
+   * glyph name, so pairs on source glyphs work too. Returns null when there
+   * are no usable pairs. */
+  function buildKern(font, entries) {
+    const pairs = Array.isArray(font.kerning) ? font.kerning : [];
+    if (!pairs.length) return null;
+    const gidByCp = new Map();
+    for (const e of entries) {
+      if (e.cp !== null && e.cp !== undefined) gidByCp.set(e.cp, e.gid);
+    }
+    const glyphs = font.glyphs || {};
+    const seen = new Set();
+    const list = [];
+    for (const p of pairs) {
+      if (!p) continue;
+      const left = glyphs[p.left];
+      const right = glyphs[p.right];
+      if (!left || !right || left.cp === null || left.cp === undefined || right.cp === null || right.cp === undefined) continue;
+      const lg = gidByCp.get(left.cp);
+      const rg = gidByCp.get(right.cp);
+      if (lg === undefined || rg === undefined) continue;
+      const value = clampInt(p.value, -32768, 32767, 0);
+      if (value === 0) continue;
+      const key = lg * 65536 + rg;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ key: key, left: lg, right: rg, value: value });
+    }
+    if (!list.length) return null;
+    list.sort(function (a, b) { return a.key - b.key; });
+    const n = list.length;
+    let pow = 1;
+    let sel = 0;
+    while (pow * 2 <= n) { pow *= 2; sel++; }
+    const w = new Writer(14 + 6 * n);
+    w.u16(0); // version
+    w.u16(1); // nTables
+    w.u16(0); // subtable version
+    w.u16(14 + 6 * n); // subtable length
+    w.u16(0x0001); // coverage: format 0 (high byte), horizontal (bit 0)
+    w.u16(n);
+    w.u16(pow * 6); // searchRange
+    w.u16(sel); // entrySelector
+    w.u16(n * 6 - pow * 6); // rangeShift
+    for (const p of list) {
+      w.u16(p.left);
+      w.u16(p.right);
+      w.i16(p.value);
+    }
+    return w.out();
+  }
+
   function entrySelectorFor(n) {
     let e = 0;
     let p = 1;
@@ -648,7 +702,10 @@
       while (glyfWriter.len & 3) glyfWriter.u8(0);
     }
     offsets.push(glyfWriter.len);
-    const glyf = glyfWriter.out();
+    let glyf = glyfWriter.out();
+    // A font with no outlines at all gets a 4-byte glyf table: OpenType
+    // sanitizers (the browser's FontFace check) refuse a zero-length glyf.
+    if (!glyf.length) glyf = new Uint8Array(4);
 
     // cmap pairs: source mapping (if any) plus every project glyph with a codepoint
     const pairMap = new Map();
@@ -680,6 +737,8 @@
       { tag: 'name', data: buildName(font || {}) },
       { tag: 'post', data: buildPost() }
     ];
+    const kern = buildKern(font || {}, entries);
+    if (kern) tables.push({ tag: 'kern', data: kern });
     return assemble(tables);
   }
 
