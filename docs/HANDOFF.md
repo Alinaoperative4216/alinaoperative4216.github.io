@@ -220,7 +220,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 2 | `b90577f` | Drawing tools (select, pen with curve handles, rectangle/ellipse, eraser), undo/redo, autosave, Save/Open `.fontcraft.json`, + Character, outline and side-bearing readout, shape helpers in the model |
 | docs | `b6d1d63` | ABDCraft base confirmed as `storytold/fontcraft` (revision 3): SPEC §2 shared parts, TTF plan designer/licence records |
 | 3 | `c93c445` | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
-| 4 | (filled after commit) | Desktop chrome: menu bar (File, Edit, View, Tools, Help); ribbon undo/redo arrows; status line under the ribbon; bottom bar with glyph readout and scale (zoom, Fit); canvas zoom and pan (`js/view.js`); Keyboard shortcuts and About dialogs; `build.json` gains `build` 4 |
+| 4 | `ce77ae4` | Desktop chrome: menu bar (File, Edit, View, Tools, Help); ribbon undo/redo arrows; status line under the ribbon; bottom bar with glyph readout and scale (zoom, Fit); canvas zoom and pan (`js/view.js`); Keyboard shortcuts and About dialogs; `build.json` gains `build` 4 |
 
 ## Docs index
 
