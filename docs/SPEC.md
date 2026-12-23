@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 10 (Element tools from FontForge: Transform, Add extrema, Cleanup glyph, Correct direction, Validate font), December 23, 2026.
+Status: concept v1.0, Build 11 (Shift-style studio tools: Snap to metrics and points, Handle angle and length, Outlines list, Copy / Paste outline, Languages, Appearance themes), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -140,6 +140,34 @@ From **Syncraft**: only the repo and docs pattern. Repo root = app folder =
 live site; `build.json`, `VERSION`, `?v=` marks; `docs/` with SPEC, HANDOFF
 and API-MAP; tests with `npm test` (`node --test`).
 
+From **Shift** — the user gave `github.com/shift-editor/shift` on Dec 23, 2026
+to integrate its features. Shift is a cross-platform desktop font editor
+(Rust, TypeScript, React, Canvas 2D, Electron; Apache-2.0/MIT after its
+relicense; alpha releases 0.1.1 and 0.2.0; site `shift.graphics`). Build 11
+takes the studio tools that fit FontCraft's TrueType model and a browser
+page, as fresh JavaScript (`js/snap.js`, `js/langs.js`, `js/curve.js`,
+`js/app.js`; no code copied):
+
+- **Snap to metrics and points** — Select drags and Pen / Curve placement
+  snap to the five metric lines and line up with other on-curve points, with
+  guides, a halo on metric lines, Alt to turn it off and Ctrl / Cmd to
+  suspend it.
+- **Handle block** — pick a control point and set its exact angle and length.
+- **Outlines block** — each outline's point count and direction, with a
+  Reverse button; the first point is marked on the canvas.
+- **Copy / Paste outline** — copy the outlines of one glyph and paste them
+  into another; the advance width of the target stays.
+- **Languages** — 22 languages with their required characters, the missing
+  ones marked, and Generate for empty glyphs.
+- **Appearance** — System, Light, Dark, Solarized Light, Dracula, Nord,
+  Gruvbox and One Dark; the canvas follows.
+
+Not taken from Shift in Build 11: components, variable fonts and axes, pages
+and proof text, kerning in proof text, Hyperglot data (FontCraft keeps a
+small built-in language list), SVG paste, bend curves, moving segments, the
+recent-font launcher, and its desktop-only features (the UFO, Designspace
+and Glyphs formats; text shaping; MCP and AI agents).
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -183,19 +211,21 @@ glyphs appended).
 - **Menu bar:** File (Start screen…, New font, Open…, Save, Import font…,
   Craft Fonts, Font library…, Import picture…, Export TTF, Export WOFF, Export
   WOFF2, Send to Craft Fonts…), Edit (Undo, Redo,
-  Add character…, Delete picked point, Reverse outline, Remove overlap,
+  Add character…, Copy outline, Paste outline, Delete picked point, Reverse
+  outline, Remove overlap,
   Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
   vertical, Rotate 90° clockwise, Spacing and kerning…), Element (Transform…,
   Add extrema, Cleanup glyph, Correct direction, Validate font…), View
   (Zoom in, Zoom
   out, Fit glyph, Characters tab,
-  Craft Fonts tab, Find a character, Preview…), Tools (Select, Pen, Curve,
+  Craft Fonts tab, Find a character, Preview…, Languages…, Appearance…), Tools
+  (Select, Pen, Curve,
   Add point, Convert point, Delete point, Rectangle, Ellipse, Erase), Help
   (Keyboard shortcuts, About FontCraft). Hover switches an open menu; Esc or
   a click outside closes it. Items that need history or a picked point are
   off until they can run.
 - **Ribbon:** History (undo and redo arrow buttons), Characters (add,
-  import picture), Font (import font, Craft Fonts, Library…, Preview…,
+  import picture, Languages…), Font (import font, Craft Fonts, Library…, Preview…,
   Spacing…), Draw
   (select, pen, curve, add point, convert, delete point, shape with kind,
   eraser), Element (Transform…, Add extrema, Cleanup, Direction, Validate…),
@@ -276,6 +306,19 @@ glyphs appended).
   the problems, **Fix**), **Fix all** and **Close**. Fix repairs direction,
   curve extremes and zero-length pieces; crossing outlines are left for
   Edit › Remove overlap or Simplify outline. Each fix is one undo step.
+- **Shift-style studio tools (Build 11):** the inspector adds a **Handle**
+  block (Angle ° and Length of the picked control point, with Apply) and an
+  **Outlines** block (one row per outline: point count, direction, Reverse).
+  Edit › Copy outline / Paste outline moves outlines between glyphs. The
+  **Languages…** dialog (`#langs-dialog`, also View › Languages…) lists 22
+  languages with have / total, shows the picked language's characters as
+  filled or missing chips, and Generate adds the missing ones as empty
+  glyphs (one undo step; stops at 1024 glyphs). View › **Appearance…**
+  (`#theme-dialog`) sets the theme: System, Light, Dark, Solarized Light,
+  Dracula, Nord, Gruvbox or One Dark, saved in `fontcraft.theme.v1`. Select
+  drags and Pen / Curve points snap to the metric lines and other on-curve
+  points with dashed guides; Alt turns snapping off, Ctrl or Cmd suspends
+  it for one move.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -380,6 +423,15 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     Cleanup glyph, Correct direction, and Validate font with a problem list,
     per-glyph Fix and Fix all (direction, curve extremes, zero-length
     pieces; crossing outlines are named for a hand fix).
+26. ✓ **Snap, Handle and Outlines (Build 11, from Shift):** snapping to the
+    metric lines and other on-curve points with guides and a halo; the Handle
+    block for the angle and length of a picked control point; the Outlines
+    block with direction and per-outline Reverse; Copy / Paste outline
+    between glyphs.
+27. ✓ **Languages and Appearance (Build 11, from Shift):** 22 languages with
+    required characters, missing chips and Generate (empty glyphs, one undo
+    step); eight colour themes (System, Light, Dark, Solarized Light,
+    Dracula, Nord, Gruvbox, One Dark) for the app and the canvas.
 
 ## 6. Export
 
@@ -446,7 +498,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **7** | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
 | **8** | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
 | **9** | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
-| **10** (this build) | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
+| **10** | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
+| **11** (this build) | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
 
 ## 9. Open questions
 

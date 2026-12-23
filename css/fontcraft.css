@@ -15,8 +15,12 @@
   color-scheme: light;
 }
 
+/* Build 11: appearance themes (Shift's Settings › Appearance).
+ * app.js sets data-theme on <html>: light or dark for System, or the id of
+ * the chosen theme. Without the attribute (before the script runs, or with
+ * script off) the system light or dark setting decides, as before. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --bg: #1d1b18;
     --panel: #26231f;
     --panel-2: #2f2b26;
@@ -29,6 +33,37 @@
     --accent-soft: #ff5c9a26;
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1d1b18; --panel: #26231f; --panel-2: #2f2b26; --line: #403a32; --fg: #f1ece3;
+  --muted: #b0a696; --desk: #161412; --accent: #ff5c9a; --accent-ink: #1d1b18; --accent-soft: #ff5c9a26;
+  color-scheme: dark;
+}
+:root[data-theme="solarized"] {
+  --bg: #eee8d5; --panel: #fdf6e3; --panel-2: #f3eddb; --line: #d6cfba; --fg: #073642;
+  --muted: #657b83; --desk: #e4dec9; --accent: #d33682; --accent-ink: #fdf6e3; --accent-soft: #d3368224;
+  color-scheme: light;
+}
+:root[data-theme="dracula"] {
+  --bg: #282a36; --panel: #21222c; --panel-2: #343746; --line: #44475a; --fg: #f8f8f2;
+  --muted: #b6b8cc; --desk: #191a21; --accent: #ff79c6; --accent-ink: #282a36; --accent-soft: #ff79c626;
+  color-scheme: dark;
+}
+:root[data-theme="nord"] {
+  --bg: #2e3440; --panel: #3b4252; --panel-2: #434c5e; --line: #4c566a; --fg: #eceff4;
+  --muted: #b4bfd0; --desk: #272c36; --accent: #88c0d0; --accent-ink: #2e3440; --accent-soft: #88c0d026;
+  color-scheme: dark;
+}
+:root[data-theme="gruvbox"] {
+  --bg: #282828; --panel: #3c3836; --panel-2: #504945; --line: #665c54; --fg: #ebdbb2;
+  --muted: #bdae93; --desk: #1d2021; --accent: #fe8019; --accent-ink: #282828; --accent-soft: #fe801926;
+  color-scheme: dark;
+}
+:root[data-theme="one-dark"] {
+  --bg: #282c34; --panel: #21252b; --panel-2: #2c313a; --line: #3e4451; --fg: #abb2bf;
+  --muted: #8b929e; --desk: #1b1f23; --accent: #61afef; --accent-ink: #282c34; --accent-soft: #61afef26;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -797,3 +832,66 @@ select.btn { padding: 4px 6px; }
 .sp-auto .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
 .sp-auto-label { font-size: 12px; font-weight: 600; color: var(--muted); }
 .sp-auto .hint { margin: 4px 0 0; }
+
+/* Build 11: Shift-style studio tools — Handle, Outlines, Languages, Appearance. */
+.handle-fields { display: flex; flex-direction: column; gap: 7px; }
+.outline-list { display: flex; flex-direction: column; gap: 4px; }
+.outline-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px;
+  padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+}
+.outline-info { display: flex; flex-direction: column; gap: 1px; font-size: 12px; min-width: 0; }
+.outline-meta { font-size: 11.5px; color: var(--muted); }
+.outline-rev { flex: 0 0 auto; padding: 3px 10px; font-size: 12px; }
+.lang-layout { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 12px; margin-top: 8px; }
+.lang-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow: auto; padding-right: 2px; }
+.lang-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px;
+  padding: 5px 8px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2);
+  color: var(--fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.lang-row:hover, .lang-row:focus-visible { border-color: var(--accent); outline: none; }
+.lang-row.sel { border-color: var(--accent); background: var(--accent-soft); }
+.lang-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lang-count { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lang-bar { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lang-fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.lang-detail {
+  min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2);
+  padding: 10px 12px 12px; max-height: 300px; overflow: auto;
+}
+.lang-detail h3 { margin: 0 0 8px; font-size: 13px; }
+.lang-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; margin-bottom: 8px; }
+.lang-chip {
+  display: grid; place-items: center; min-height: 28px; padding: 2px 4px; border: 1px solid var(--line);
+  border-radius: 6px; font-size: 15px; line-height: 1.2; background: var(--panel); color: var(--fg); overflow: hidden;
+}
+.lang-chip.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.lang-chip.off { border-style: dashed; background: transparent; color: var(--muted); }
+.lang-note { margin: 8px 0 0; min-height: 1.4em; font-size: 12px; font-weight: 600; color: var(--fg); }
+#langs-dialog menu { gap: 6px; }
+.theme-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; }
+.theme-row {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 2px 10px;
+  padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); cursor: pointer;
+}
+.theme-row:hover { border-color: var(--accent); }
+.theme-row input { grid-row: 1 / span 2; accent-color: var(--accent); margin: 0; }
+.theme-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-swatch {
+  grid-row: 1 / span 2; width: 38px; height: 26px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 5px; font: 700 12px Georgia, "Times New Roman", serif;
+}
+.theme-name { font-weight: 600; font-size: 12.5px; }
+.theme-note { grid-column: 3; font-size: 11.5px; color: var(--muted); }
+.theme-swatch[data-theme="light"] { background: #fffdf8; color: #23201b; border-color: #ddd5c6; }
+.theme-swatch[data-theme="dark"] { background: #26231f; color: #f1ece3; border-color: #403a32; }
+.theme-swatch[data-theme="solarized"] { background: #fdf6e3; color: #073642; border-color: #d6cfba; }
+.theme-swatch[data-theme="dracula"] { background: #282a36; color: #ff79c6; border-color: #44475a; }
+.theme-swatch[data-theme="nord"] { background: #2e3440; color: #88c0d0; border-color: #4c566a; }
+.theme-swatch[data-theme="gruvbox"] { background: #282828; color: #fe8019; border-color: #665c54; }
+.theme-swatch[data-theme="one-dark"] { background: #282c34; color: #61afef; border-color: #3e4451; }
+@media (max-width: 620px) {
+  .lang-layout { grid-template-columns: 1fr; }
+  .lang-list, .lang-detail { max-height: 220px; }
+}

@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 10).
+Last update: December 23, 2026 (Build 11).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -24,6 +24,8 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/send.js` | `window.FontCraftSend` | `require('./js/send.js')` |
 | `js/fontlib.js` | `window.FontCraftLibrary` | `require('./js/fontlib.js')` |
 | `js/clean.js` | `window.FontCraftClean` | `require('./js/clean.js')` |
+| `js/snap.js` | `window.FontCraftSnap` | `require('./js/snap.js')` |
+| `js/langs.js` | `window.FontCraftLangs` | `require('./js/langs.js')` |
 | `js/vendor/brotli-encode.js` | `window.FontCraftBrotli`, `window.FontCraftBrotliDecode` (browser only) | — |
 | `js/app.js` | the studio (no global) | — |
 
@@ -200,6 +202,15 @@ A contour is the model's closed list of nodes `{ x, y, on }`.
   (each outline reversed, so outer shapes stay clockwise).
 - `rotateQuarter(contours, turns, cx, cy)`, `translate(contours, dx, dy)`.
 - `countNodes(contours)` → `{ nodes, anchors }`.
+- `handleOf(nodes, index)` → `{ index, anchorIndex, anchor, point, angle, length }`
+  for an off-curve control point (the anchor is the nearest on-curve point
+  before it in the contour, wrapping around; angle in degrees,
+  counter-clockwise from +x, 0–360; length in font units), else null
+  (Build 11).
+- `moveHandle(nodes, index, angleDeg, length)` → a new node list with that
+  control point at the angle and length around its anchor, whole font units;
+  null when the index is not a handle, the numbers are not finite, or the
+  length is 0 or less (Build 11).
 
 ## `js/trace.js`
 
@@ -504,6 +515,42 @@ Browser global `window.FontCraftClean`; Node `require('./js/clean.js')`.
   direction, extrema (with a last cleanup); `intersect` is left for a hand
   fix.
 
+## `js/snap.js`
+
+Snap rules for point drags and Pen / Curve placement (Build 11, from Shift's
+Snap to metrics and points). Browser global `window.FontCraftSnap`; Node
+`require('./js/snap.js')`.
+
+- `SNAP_PX` = 6: snap radius on screen, CSS pixels.
+- `metricLines(font)` → `[{ name, value }]` for Ascender, Cap height,
+  x-height, Baseline (0) and Descender (defaults 800 / 700 / 500 / 0 / −200).
+- `pxToUnits(px, scale)` → font units for screen pixels at a canvas scale
+  (a scale of 0 or less falls back to 1).
+- `metricAt(y, metrics)` → the name of the metric line at y, or null (the
+  soft halo on the canvas).
+- `snapPoint(x, y, { metrics, points, threshold })` → `{ x, y, guideX, guideY }`.
+  y snaps to a metric line or to the y of another on-curve point; x snaps to
+  the x of another on-curve point; a metric wins a tie with a point. A guide
+  is null or `{ value, name }` (name null for a point).
+
+## `js/langs.js`
+
+Language coverage (Build 11, from Shift's Languages section). Browser global
+`window.FontCraftLangs`; Node `require('./js/langs.js')`.
+
+- `LANGUAGES` — 22 entries `{ code, name, chars }`: English, Spanish, French,
+  German, Portuguese, Italian, Dutch, Polish, Czech, Slovak, Turkish, Swedish,
+  Norwegian, Danish, Finnish, Icelandic, Romanian, Hungarian, Croatian,
+  Russian, Ukrainian, Greek. Latin languages hold A–Z, a–z plus their extra
+  letters; Russian holds 66 characters and Ukrainian 74 (the Cyrillic
+  alphabet with Ё ё and Її Іі Єє Ґґ); Greek holds 67 (Α–Ω, α–ω with final
+  sigma, and the tonos vowels).
+- `language(code)` → entry or null.
+- `chars(lang)` → sorted unique code points (takes a code or an entry).
+- `coverage(present, lang)` → `{ total, have, missing, list }`: `present` is
+  an array or Set of code points; `have` and `missing` are sorted code point
+  lists; `list` is `[{ cp, have }]` in code point order.
+
 ## `js/app.js` and browser storage
 
 The studio keeps its state inside its own closure (no public bridge yet).
@@ -514,6 +561,7 @@ Keys and stores:
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
 | localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`) |
 | localStorage `fontcraft.library.v1` | Library source: `{ source: 'auto' | 'custom', url }` (Build 9) |
+| localStorage `fontcraft.theme.v1` | Colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark` (Build 11) |
 | IndexedDB `fontcraft` → object store `sources` | `key → Uint8Array` of each imported source font |
 
 Every storage call is wrapped in try/catch. On start the app loads the saved
@@ -523,7 +571,7 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–10: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–11: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
@@ -533,5 +581,9 @@ running download stay in memory (`library` in `js/app.js`); a font imported
 from the library is stored as its sfnt bytes like a local file. Build 10
 adds no key: the Transform fields and the Validate list live in their
 dialogs and follow the project (each command and each Fix is one `mutate`
-step). The start screen opens when `fontcraft.project.v1` is missing on load
-and adds no key of its own.
+step). Build 11 adds `fontcraft.theme.v1` (the Appearance theme; System is
+saved as `system` and follows `prefers-color-scheme`). The Copy outline
+clipboard (`state.clipboard`), the picked language (`langPicked`), the snap
+guides and the open theme or language dialog stay in memory. The start
+screen opens when `fontcraft.project.v1` is missing on load and adds no key
+of its own.

@@ -239,3 +239,71 @@ test('countNodes counts nodes and on-curve anchors', () => {
   assert.deepEqual(Curve.countNodes([e]), { nodes: 8, anchors: 4 });
   assert.deepEqual(Curve.countNodes([]), { nodes: 0, anchors: 0 });
 });
+
+test('handleOf reads the angle and length of a control point from its anchor', () => {
+  // on-curve anchor (100, 200), control point (300, 200), then the next anchors.
+  const nodes = [
+    { x: 100, y: 200, on: true },
+    { x: 300, y: 200, on: false },
+    { x: 400, y: 200, on: true },
+    { x: 400, y: 400, on: true }
+  ];
+  const h = Curve.handleOf(nodes, 1);
+  assert.equal(h.index, 1);
+  assert.equal(h.anchorIndex, 0);
+  assert.deepEqual(h.anchor, { x: 100, y: 200 });
+  assert.deepEqual(h.point, { x: 300, y: 200 });
+  assert.equal(h.angle, 0);
+  assert.equal(h.length, 200);
+
+  // A control point placed before the anchor (a wrapped contour) uses the
+  // nearest on-curve point before it in the contour and reads its direction.
+  const wrapped = [
+    { x: 300, y: 100, on: false },
+    { x: 100, y: 100, on: true },
+    { x: 100, y: 300, on: true }
+  ];
+  const w = Curve.handleOf(wrapped, 0);
+  assert.equal(w.anchorIndex, 2);
+  assert.deepEqual(w.anchor, { x: 100, y: 300 });
+  assert.equal(w.angle, 315);
+  assert.ok(Math.abs(w.length - Math.hypot(200, 200)) < 1e-9);
+
+  // On-curve points and missing nodes are not handles.
+  assert.equal(Curve.handleOf(nodes, 0), null);
+  assert.equal(Curve.handleOf(nodes, 9), null);
+  assert.equal(Curve.handleOf(null, 0), null);
+});
+
+test('moveHandle sets a handle by angle and length around its anchor', () => {
+  const nodes = [
+    { x: 100, y: 200, on: true },
+    { x: 300, y: 200, on: false },
+    { x: 400, y: 200, on: true },
+    { x: 400, y: 400, on: true }
+  ];
+  const up = Curve.moveHandle(nodes, 1, 90, 100);
+  assert.deepEqual(up[1], { x: 100, y: 300, on: false });
+  assert.deepEqual(up[0], { x: 100, y: 200, on: true });
+  assert.equal(up.length, 4);
+  // The input list is not changed.
+  assert.deepEqual(nodes[1], { x: 300, y: 200, on: false });
+
+  // 45 degrees, length 100: 100 + 70.7 -> 171, 200 + 70.7 -> 271.
+  const diag = Curve.moveHandle(nodes, 1, 45, 100);
+  assert.deepEqual(diag[1], { x: 171, y: 271, on: false });
+  const back = Curve.handleOf(diag, 1);
+  assert.ok(Math.abs(back.angle - 45) < 1.2);
+  assert.ok(Math.abs(back.length - 100) < 1.2);
+
+  // 180 degrees points left; the result is normalized back for drawing.
+  const left = Curve.moveHandle(nodes, 1, 180, 50);
+  assert.deepEqual(left[1], { x: 50, y: 200, on: false });
+  assert.equal(Curve.handleOf(left, 1).angle, 180);
+
+  // Bad input is refused.
+  assert.equal(Curve.moveHandle(nodes, 0, 45, 100), null);
+  assert.equal(Curve.moveHandle(nodes, 1, 45, 0), null);
+  assert.equal(Curve.moveHandle(nodes, 1, NaN, 100), null);
+  assert.equal(Curve.moveHandle(nodes, 1, 45, Infinity), null);
+});

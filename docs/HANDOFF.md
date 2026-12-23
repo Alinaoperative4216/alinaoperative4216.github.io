@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 10).
+Last update: December 23, 2026 (Build 11).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -17,31 +17,93 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | GeoCraft base chosen by the user (read) | **VectorCraft** <https://github.com/storytold/vectorcraft> at commit `3410d10` — source of the Build 5 image and curve tools: Image Trace (six Black and White presets with the same values, from `crates/trace/src/params.rs`), Curve tool, Add / Convert / Delete anchor point, Simplify, Pathfinder booleans (Subtract, Intersect, Exclude, Unite), Flip, Rotate 90°, handle lines. No code copied (Rust desktop app); `js/curve.js` and `js/trace.js` are fresh JavaScript. |
 | Element tools (read) | <https://github.com/fontforge/fontforge> — FontForge (GPL-3.0): its Element menu (Transform, Add Extrema, Cleanup Glyph, Correct Direction, Validate) is the model for the Build 10 tools; no code copied |
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
+| Shift (read) | <https://github.com/shift-editor/shift> — Shift, a cross-platform desktop font editor (Rust, TypeScript, React, Canvas 2D, Electron; Apache-2.0/MIT after its relicense; alpha releases 0.1.1 and 0.2.0; site `shift.graphics`). Release notes 0.1.1 and 0.2.0 read at <https://shift.graphics/releases>. Model for the Build 11 tools: Snap to metrics and points, the Handle section (angle and length), the Objects sidebar (outline direction and first point), Copy / Paste between glyphs, Languages coverage, and Settings › Appearance themes. No code copied; `js/snap.js`, `js/langs.js`, `js/curve.js` and `js/app.js` are fresh JavaScript. |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
 GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 10)
+## State of the work (Build 11)
 
-- `build.json`: app `fontcraft`, version 1, revision 11, build 10. The bottom
-  bar reads `Build <build>` (10); the badge reads `v1 · 11`. `#build-rev` has
-  a static fallback (` · 11`), so the revision also shows on `file://`.
-- Tests: 154, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
-  `ttf` 14, `vector` 8, `curve` 10, `trace` 7, `woff` 10, `spacing` 11,
-  `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `view` 7.
+- `build.json`: app `fontcraft`, version 1, revision 12, build 11. The bottom
+  bar reads `Build <build>` (11); the badge reads `v1 · 12`. `#build-rev` has
+  a static fallback (` · 12`), so the revision also shows on `file://`.
+- Tests: 168, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+  `ttf` 14, `vector` 8, `curve` 12, `trace` 7, `woff` 10, `spacing` 11,
+  `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
+  `langs` 5, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/clean.js`, `js/app.js` at
-  `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`,
-  `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`,
-  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/curve.js`,
-  `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
+- Module `?v=` marks: `css/fontcraft.css`, `js/curve.js`, `js/snap.js`,
+  `js/langs.js`, `js/app.js` at `?v=11`; `js/clean.js` at `?v=10`;
+  `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`, `js/spacing.js`,
+  `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`, `js/starter.js`,
+  `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js` at `?v=5`;
+  `js/view.js` at `?v=4`; the rest at `?v=3`.
+- Build 11 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors):
+  - Tests: 168 pass (`test/snap.test.js` 7 new: metric lines, point
+    line-up, threshold, metric wins ties, metricAt, pxToUnits;
+    `test/langs.test.js` 5 new: list, Latin sets, Cyrillic and Greek,
+    coverage, lookups; `test/curve.test.js` +2: handleOf and moveHandle →
+    12).
+  - Page: 20 scripts, 0 modules; badge `v1 · 12`, `#build-rev` ` · 12`,
+    `#status-build` `Build 11`, `#about-build` `FontCraft v1 · Build 11`;
+    ribbon Characters group has **Languages…** (`#langs-btn`); Edit menu has
+    `Copy outline` / `Paste outline`; View menu has `Languages…` and
+    `Appearance…`; inspector has the `Handle` and `Outlines` blocks; dialogs
+    `#langs-dialog` and `#theme-dialog`.
+  - Test project (Shift Test: A = ellipse 8 nodes centred (300,350) r
+    250×350, advance 600; B = outer rectangle + counter-clockwise hole; C =
+    empty, advance 520):
+    - Outlines: A row `#1 · 8 points · Clockwise`; B rows `#1 · 4 points ·
+      Clockwise` and `#2 · 4 points · Counter-clockwise`; Reverse on B's hole
+      → Clockwise (Undo restores); Reverse on A → Counter-clockwise.
+    - Snap (Select drag, threshold ≈ 18.9 units at 1280×800): bottom anchor
+      (300,0) dragged to near (318,343) → saved (300,350) (x and y lined up
+      with on-curve points); dragged to near (304,488) → saved (300,500)
+      (x-height line; guides `x 300` and `x-height 500` in the mid-drag
+      screenshot); Alt+drag to (326,692) → saved (326,692); Ctrl+drag to
+      (326,694) → saved (326,694); Undo after each restores (300,0); Pen
+      click near (700,5) → new point (700,0) on the baseline, Esc drops the
+      shape.
+    - Handle: pick A's control point (550,700) → fields show Angle `0`,
+      Length `250`, `Outline 1 · from anchor (300, 700)`; Angle 90, Length
+      100, Apply → control point (300,800), flash `Handle set: 90° and 100
+      units from (300, 700).`; Length 0 → `The handle length must be more
+      than 0 font units.`; Length 30000 → `That handle would leave the
+      drawing area (limit 16384 units).`; Enter in the Length field applies
+      (Angle 180, Length 120 → (180,700)); Undo ×2 → (550,700).
+    - Copy / Paste: Copy outline on A → `Copied 1 outline (8 points) from
+      A.…`; Paste outline disabled before the copy; on C (empty) → `Pasted 1
+      outline (8 points) into C from A. Advance stays 520; Undo brings the
+      old outlines back.`, saved C has 8 nodes and advance 520; Undo clears
+      C again.
+    - Languages: 22 rows; English `52 / 52`, `Nothing missing` (disabled);
+      Spanish `52 / 68`, 16 missing chips, button `Generate 16 missing
+      glyphs`; Generate → `Added 16 empty glyphs for Spanish. Spanish is
+      complete.`, saved glyphs 96 → 112, row `68 / 68`, button disabled;
+      Russian → `Generate 66 missing glyphs`; Generate → glyphs 112 → 178,
+      `Added 66 empty glyphs for Russian. Russian is complete.`; Ctrl+Z in
+      the dialog removes the 66 Cyrillic glyphs; Greek `0 of 67`.
+    - Appearance: 8 rows, System checked; Dracula → `data-theme="dracula"`,
+      saved in `fontcraft.theme.v1`, body background `rgb(40, 42, 54)`,
+      `--panel #21222c`; Nord `--accent #88c0d0`; Gruvbox `#fe8019`;
+      Solarized Light body `rgb(238, 232, 213)`; One Dark `rgb(40, 44, 52)`;
+      Dracula survives a reload; System → `data-theme` light or dark again
+      and `fontcraft.theme.v1` = `system`.
+  - 600×900: Languages dialog 16..584 × 129..771, no sideways scroll; the
+    appearance dialog and the inspector fit; screenshots viewed at 1280×800
+    and 600×900 (`tmp/b11-*.png`; the tmp files are not committed).
+  - Offline `file://`: 20 scripts, 0 modules, no network requests,
+    `FontCraftSnap` and `FontCraftLangs` loaded, `data-theme` set, `#build-rev`
+    ` · 12`, Build 11, new UI present, no page errors or console errors
+    (`loadBuild` returns early on `file:`, so no failing fetch is logged).
 - Build 10 check (real Chromium in the VM on the local server, 1280×800 and
   600×900; `file://` offline; no page errors, no console errors):
   - Tests: 154 pass (`test/clean.test.js` 23 new: area and direction, nesting
@@ -356,7 +418,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 10)
+## What the app is (Build 11)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -382,6 +444,45 @@ Built so far:
      `#status-mid` (family · style · units per em), the scale group
      (`#zoom-out`, `#zoom-pct`, `#zoom-in`, `#zoom-fit`) and `#status-build`;
      `<dialog>` boxes for Keyboard shortcuts and About FontCraft.
+   - **Shift-style studio tools (Build 11):** from Shift
+     (github.com/shift-editor/shift; release notes 0.1.1 and 0.2.0; no code
+     copied). **Snap to metrics and points** (`js/snap.js`,
+     `FontCraftSnap`): a point dragged with Select, or placed with Pen or
+     Curve, snaps within 6 screen pixels (`SNAP_PX`, `snapPoint`) to the
+     ascender, cap height, x-height, baseline and descender lines and lines
+     up with the x or y of other on-curve points; a metric line wins a tie
+     with a point. Dashed accent guides name the line or value while it
+     snaps (`x 300`, `x-height 500`); a point resting exactly on a metric
+     line gets a soft halo (`metricAt`); the first point of each outline has
+     a small dot. Alt turns snapping off for a drag; Ctrl or Cmd suspends it
+     for the move. **Handle block** (`#handle-block`): pick an off-curve
+     control point and set its exact Angle (°) and Length (units) around its
+     on-curve anchor with Apply or Enter (`Curve.handleOf`,
+     `Curve.moveHandle`; one undo step; whole units; a length of 0 or a point
+     past ±16384 units is refused). **Outlines block** (`#outline-list`): one
+     row per outline with its point count, its direction (Clockwise /
+     Counter-clockwise / Line, `Clean.directionOf`) and a **Reverse** button
+     (`reverseContour`). **Copy / Paste outline** (Edit menu): `copyOutline`
+     keeps the glyph's outlines in `state.clipboard` for the session;
+     `pasteOutline` replaces the picked glyph's outlines and keeps its
+     advance width; Paste stays disabled until a copy. **Languages dialog**
+     (`#langs-dialog`; ribbon **Languages…** and View › Languages…):
+     `js/langs.js` (`FontCraftLangs`: `LANGUAGES` 22 entries, `language`,
+     `chars`, `coverage`) lists 22 languages with the characters they need
+     (A–Z, a–z plus each language's extra letters; Russian, Ukrainian and
+     Greek alphabets); each row shows have / total and a bar; the picked
+     language shows filled chips (in this font or its imported source) and
+     dashed chips (missing), and **Generate** adds the missing characters as
+     empty glyphs with `Model.addGlyph` (one undo step; stops at
+     `LIMITS.glyphs` 1024). **Appearance** (`#theme-dialog`; View ›
+     Appearance…): System, Light, Dark, Solarized Light, Dracula, Nord,
+     Gruvbox and One Dark; `setTheme` sets `data-theme` on `<html>`, saves
+     the id in `fontcraft.theme.v1`, and the canvas follows the stylesheet
+     colours (`theme()`); System follows `prefers-color-scheme` and updates
+     when it changes. Not from Shift: components, variable fonts and axes,
+     pages and proof text, kerning in proof text, Hyperglot data (22
+     built-in languages instead), SVG paste, bend curves, moving segments,
+     the recent-font launcher, and its desktop-only features.
    - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
      box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
      units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
@@ -621,6 +722,8 @@ saved in the project file.
     js/send.js              Craft Fonts store paths, fonts.css and README.txt for the package
     js/fontlib.js           FontLib library (RipperHybrid/FontCraft): parse, mirrors, custom source, download with cancel and checks
     js/clean.js             Element tools (FontForge): direction, curve extremes, cleanup, transform matrix, validation and fixes
+    js/snap.js              snap rules for point drags and Pen / Curve placement (Shift Snap to metrics and points)
+    js/langs.js             language coverage: 22 languages, required characters, missing count (Shift Languages)
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
@@ -633,7 +736,7 @@ saved in the project file.
     test/sfnt.test.js       6 tests for js/sfnt.js
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
-    test/curve.test.js      10 tests for js/curve.js
+    test/curve.test.js      12 tests for js/curve.js (incl. handleOf and moveHandle)
     test/trace.test.js      7 tests for js/trace.js
     test/woff.test.js       10 tests for js/woff.js (WOFF/WOFF2 write and read)
     test/spacing.test.js    11 tests for js/spacing.js (kerning, auto-spacing)
@@ -642,6 +745,8 @@ saved in the project file.
     test/send.test.js       6 tests for js/send.js
     test/fontlib.test.js    20 tests for js/fontlib.js (parse, mirrors, sources, download, cancel, stall)
     test/clean.test.js      23 tests for js/clean.js (direction, extrema, cleanup, validate, fix, transform)
+    test/snap.test.js       7 tests for js/snap.js
+    test/langs.test.js      5 tests for js/langs.js
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -654,7 +759,7 @@ saved in the project file.
 API. The other modules follow the same pattern (`FontCraftSfnt`,
 `FontCraftTTF`, `FontCraftVector`, `FontCraftCurve`, `FontCraftTrace`,
 `FontCraftWOFF`, `FontCraftSpacing`, `FontCraftZip`, `FontCraftStarter`,
-`FontCraftSend`, `FontCraftCatalog`; the vendored
+`FontCraftSend`, `FontCraftCatalog`, `FontCraftSnap`, `FontCraftLangs`; the vendored
 clipper sets `window.polygonClipping`; the vendored Brotli script sets
 `window.FontCraftBrotli` and `window.FontCraftBrotliDecode` and is
 browser-only (Node tests load it with `vm.runInThisContext`). That is how
@@ -678,6 +783,10 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   url }` (Build 9). The loaded library list, the open category and a download
   stay in memory only. Build 10 adds no key: the Transform fields and the
   Validate list live in the dialog and follow the project.
+- `fontcraft.theme.v1` — the colour theme id (`system`, `light`, `dark`,
+  `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`; Build 11). The Copy
+  outline clipboard (`state.clipboard`) and the picked language stay in
+  memory.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -695,8 +804,8 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/clean.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 154 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 168 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -707,11 +816,11 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `clean.js` and `app.js` are `?v=10`;
-   `fontlib.js` is `?v=9`; `ttf.js`, `woff.js`, `spacing.js` and
-   `vendor/brotli-encode.js` are `?v=8`; `zip.js`, `starter.js` and `send.js`
-   are `?v=7`; `vector.js`, `curve.js` and `trace.js` are `?v=5`; `view.js`
-   is `?v=4`; the other modules are `?v=3`).
+   `?v=` mark in `index.html` (CSS, `curve.js`, `snap.js`, `langs.js` and
+   `app.js` are `?v=11`; `clean.js` is `?v=10`; `fontlib.js` is `?v=9`;
+   `ttf.js`, `woff.js`, `spacing.js` and `vendor/brotli-encode.js` are
+   `?v=8`; `zip.js`, `starter.js` and `send.js` are `?v=7`; `vector.js` and
+   `trace.js` are `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
    `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
@@ -748,6 +857,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `163d197` | Build 9 checks added to the build history |
 | 10 | `9f2bb53` | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
 | docs | `c29df0a` | Build 10 row and the Build 10 checks added to the build history |
+| 11 | `PENDING` | Shift-style studio tools from Shift (github.com/shift-editor/shift): Snap to metrics and points with guides and halo (`js/snap.js`), Handle block (angle and length; `Curve.handleOf`, `Curve.moveHandle`), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate (`js/langs.js`), Appearance themes (`data-theme`, `fontcraft.theme.v1`); `build.json` revision 12, build 11. Tests 168 |
+| docs | `PENDING` | Build 11 row and the Build 11 checks added to the build history |
 
 ## Docs index
 
@@ -766,18 +877,19 @@ root git is a different repo: never stage or commit FontCraft there.
    example `xoxide101/craft-fonts` as a JSON library), a small preview of a
    library font in words before import (after the download), a search box
    for large libraries, and a remember of the last category.
-3. **Element tools, next steps:** a live preview in the Transform dialog,
+3. **Shift tools, next steps:** components with a searchable picker, variable fonts (axes, sources, named instances), proof text with kerning and the Spacing tool inside it, a bigger language list (Hyperglot data), pasting SVG outlines, bending curves and moving segments; these are larger jobs. The 22 built-in languages could grow, and the Languages dialog could filter the character grid.
+4. **Element tools, next steps:** a live preview in the Transform dialog,
    Add extrema and Cleanup glyph over all outlined glyphs in one press, a
    problem row in Validate that picks the problem points on the canvas, and
    a way to pick the glyph to transform from inside the dialog (it is modal
    today, so pick the glyph first). Hinting and OpenType layout tables (GSUB)
    are much larger jobs and stay out for now.
-4. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+5. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-5. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+6. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-6. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+7. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -786,7 +898,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (154 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (168 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

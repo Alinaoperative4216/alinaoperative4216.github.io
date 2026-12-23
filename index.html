@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=10">
+<link rel="stylesheet" href="css/fontcraft.css?v=11">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 11</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 12</span></span>
     </div>
   </header>
 
@@ -38,6 +38,7 @@
       <span class="ribbon-label">Characters</span>
       <button class="btn" type="button" id="add-char-btn" title="Add a character to the font">+ Character</button>
       <button class="btn" type="button" id="import-picture-btn" title="Import a picture to trace over. It is a guide, never part of the font.">Import picture…</button>
+      <button class="btn" type="button" id="langs-btn" title="Language coverage: required characters and missing glyphs (Shift Languages)">Languages…</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Font</span>
@@ -132,6 +133,21 @@
           <button class="btn" type="button" id="rotate-btn" title="Turn the glyph a quarter turn clockwise">Rotate 90°</button>
         </div>
       </section>
+      <section class="insp-block" id="handle-block">
+        <h3>Handle</h3>
+        <p class="hint" id="handle-hint">Pick a handle (a round control point) to set its exact angle and length.</p>
+        <div class="handle-fields" id="handle-fields" hidden>
+          <label class="field"><span>Angle (°)</span><input id="handle-angle" type="number" step="1" inputmode="decimal" autocomplete="off"></label>
+          <label class="field"><span>Length (units)</span><input id="handle-length" type="number" step="10" min="1" max="32768" inputmode="numeric" autocomplete="off"></label>
+          <p class="hint" id="handle-anchor"></p>
+          <div class="btn-row"><button class="btn primary" type="button" id="handle-apply" title="Move this handle to the angle and length (one Undo step)">Apply</button></div>
+        </div>
+      </section>
+      <section class="insp-block" id="outlines-block">
+        <h3>Outlines</h3>
+        <div class="outline-list" id="outline-list"></div>
+        <p class="hint" id="outline-hint">Each outline shows its direction. The first point of each outline has a dot on the canvas.</p>
+      </section>
       <section class="insp-block" id="picture-block">
         <h3>Picture and Image Trace</h3>
         <p class="hint" id="picture-line">No picture in this character. Import a picture to trace over it; the picture is a guide, never part of the font.</p>
@@ -192,7 +208,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 10</span>
+    <span id="status-build">Build 11</span>
   </footer>
 </div>
 
@@ -217,6 +233,8 @@
         <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>−</kbd></td><td>Zoom in / zoom out (25% steps)</td></tr>
         <tr><td><kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Fit the glyph box on screen (100%)</td></tr>
         <tr><td><kbd>Space</kbd>+drag / middle drag</td><td>Move the view (pan)</td></tr>
+        <tr><td><kbd>Alt</kbd>+drag</td><td>Move a point or place a Pen point without snapping</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+drag</td><td>Suspend snapping for one move</td></tr>
         <tr><td><kbd>Ctrl</kbd>+wheel</td><td>Zoom at the pointer</td></tr>
         <tr><td>Wheel / <kbd>Shift</kbd>+wheel</td><td>Move the view up and down / left and right</td></tr>
         <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
@@ -230,7 +248,7 @@
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
     <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 10</p>
+    <p class="about-build" id="about-build">Build 11</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -418,6 +436,27 @@
   </menu>
 </dialog>
 
+<dialog class="dialog dialog-wide" id="langs-dialog" aria-labelledby="langs-title">
+  <h2 id="langs-title">Languages</h2>
+  <p class="hint">Like the Languages section of Shift's glyph catalog: each language lists the characters it needs and how many are in this font. Pick a language to see its characters; filled chips are in the font, outlined chips are missing. <b>Generate</b> adds the missing characters as empty glyphs (one Undo step). Imported source glyphs count as present.</p>
+  <div class="lang-layout">
+    <div class="lang-list" id="lang-list"></div>
+    <div class="lang-detail" id="lang-detail"></div>
+  </div>
+  <p class="hint lang-note" id="lang-note" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="lang-gen">Generate missing glyphs</button>
+    <button class="btn" type="button" id="lang-close">Close</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog" id="theme-dialog" aria-labelledby="theme-title">
+  <h2 id="theme-title">Appearance</h2>
+  <p class="hint">Like Settings › Appearance in Shift: choose one colour theme for the app and the canvas, or follow the light and dark setting of this computer. The choice stays in this browser.</p>
+  <div class="theme-list" id="theme-list" role="radiogroup" aria-label="Colour theme"></div>
+  <menu><button class="btn" type="button" id="theme-close">Close</button></menu>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,.woff,.woff2,application/json,font/ttf,font/otf,font/woff,font/woff2" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2,application/octet-stream" hidden>
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
@@ -426,7 +465,7 @@
 <script src="js/ttf.js?v=8"></script>
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
 <script src="js/vector.js?v=5"></script>
-<script src="js/curve.js?v=5"></script>
+<script src="js/curve.js?v=11"></script>
 <script src="js/trace.js?v=5"></script>
 <script src="js/craft-fonts.js?v=3"></script>
 <script src="js/view.js?v=4"></script>
@@ -438,6 +477,8 @@
 <script src="js/send.js?v=7"></script>
 <script src="js/fontlib.js?v=9"></script>
 <script src="js/clean.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/snap.js?v=11"></script>
+<script src="js/langs.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>

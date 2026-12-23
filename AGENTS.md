@@ -8,7 +8,10 @@ FontCraft app for Android, `RipperHybrid/FontCraft`) and imports fonts; it
 needs a network link, so it loads only when the user opens it. The **Element**
 menu and ribbon group (FontForge's Element tools: Transform, Add extrema,
 Cleanup glyph, Correct direction, Validate font) live in `js/clean.js` and
-work offline.
+work offline. The Shift-style studio tools (Build 11: Snap to metrics and
+points, Handle angle and length, Outlines list, Copy / Paste outline,
+Languages, Appearance themes) live in `js/snap.js`, `js/langs.js`,
+`js/curve.js` and `js/app.js`.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -20,7 +23,7 @@ The repo root IS the app folder and the live site: GitHub Pages serves `main`
 from the root. There is no build step — plain HTML, CSS and classic JavaScript.
 
     index.html              the studio shell; holds the ?v= marks and the dialogs
-    css/fontcraft.css       one stylesheet (light and dark colour tokens)
+    css/fontcraft.css       one stylesheet (colour tokens and the Appearance themes)
     js/model.js ... app.js  classic UMD-style scripts (browser global window.FontCraft*,
                             Node require); tests load the same files
     js/vendor/              vendored code (polygon clipper, Brotli encoder) — do not edit by hand
@@ -33,8 +36,8 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 
 - `index.html` must open offline by double-click (`file://`): classic scripts
   only, no ES modules, no network calls on load. The only fetch at load is
-  `./build.json` in `loadBuild()`; it fails silently on `file://`, so keep the
-  static fallback values in the HTML (`#build-rev`, `#status-build`,
+  `./build.json` in `loadBuild()`; `loadBuild()` returns early on `file:`, so
+  keep the static fallback values in the HTML (`#build-rev`, `#status-build`,
   `#about-build`) in step. The font library (`js/fontlib.js`) and the Craft
   Fonts import fetch only after the user opens the library or clicks Import.
 - Keep `build.json`, `VERSION`, `docs/` and the `?v=` marks in `index.html` in
@@ -50,7 +53,8 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 ## Check
 
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
-             js/craft-fonts.js js/fontlib.js js/clean.js js/view.js js/woff.js \
+             js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js \
+             js/view.js js/woff.js \
              js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
 
@@ -63,6 +67,7 @@ try the flow; in your report say what you checked and what you did not.
 - localStorage `fontcraft.project.v1` — the open project (`serializeFont` JSON)
 - localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, trace`)
 - localStorage `fontcraft.library.v1` — library source: `{ source: 'auto' | 'custom', url }`
+- localStorage `fontcraft.theme.v1` — colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`
 - IndexedDB `fontcraft` → object store `sources` — imported source font bytes
 
 ## Ship

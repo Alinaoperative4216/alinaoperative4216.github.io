@@ -43,6 +43,8 @@
   const Vector = window.FontCraftVector;
   const Curve = window.FontCraftCurve;
   const Clean = window.FontCraftClean;
+  const Snap = window.FontCraftSnap;
+  const Langs = window.FontCraftLangs;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -57,6 +59,18 @@
   const PROJECT_KEY = 'fontcraft.project.v1';
   const UI_KEY = 'fontcraft.ui.v1';
   const LIBRARY_KEY = 'fontcraft.library.v1';
+  const THEME_KEY = 'fontcraft.theme.v1';
+  /* Build 11: colour themes, after Shift's Settings › Appearance. */
+  const THEMES = [
+    { id: 'system', name: 'System', note: 'Follow the light or dark setting of this computer' },
+    { id: 'light', name: 'Light', note: 'FontCraft Light' },
+    { id: 'dark', name: 'Dark', note: 'FontCraft Dark' },
+    { id: 'solarized', name: 'Solarized Light', note: 'Solarized' },
+    { id: 'dracula', name: 'Dracula', note: 'Dracula' },
+    { id: 'nord', name: 'Nord', note: 'Nord' },
+    { id: 'gruvbox', name: 'Gruvbox', note: 'Gruvbox dark' },
+    { id: 'one-dark', name: 'One Dark', note: 'Atom One Dark' }
+  ];
   const DB_NAME = 'fontcraft';
   const DB_STORE = 'sources';
   const TOOLS = ['select', 'pen', 'curve', 'add', 'convert', 'delete', 'shape', 'erase'];
@@ -98,6 +112,8 @@
     guides: {}, // picture guides by codepoint: { canvas, name, width, height } (this session)
     trace: { preset: 'default', threshold: 128, paths: 50, corners: 75, noise: 25, snap: false, preview: true },
     tracePreview: null, // { cp, contours } shown dashed until Trace or a setting change
+    clipboard: null, // copied outlines for Paste outline (this session)
+    theme: 'system', // colour theme: system, light, dark, solarized, dracula, nord, gruvbox, one-dark
     build: null
   };
 
@@ -116,6 +132,8 @@
   let checkFace = null;
   let sendBuild = null;
   let cellMenuCp = null;
+  let snapGuides = null; // { guideX, guideY } shown while a point snaps (this drag)
+  let langPicked = 'en'; // picked language in the Languages dialog
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
     text: null, size: 36, align: 'left', guides: false, tab: 'tester', loading: false
@@ -340,6 +358,7 @@
   /* Keep the menu, ribbon and bottom bar in step with the state. */
   function syncChrome() {
     updateZoomUI();
+    updateHandleBlock();
     const g = currentGlyph();
     const shapes = g ? g.contours.length : 0;
     document.querySelectorAll('#menubar [data-need]').forEach(function (btn) {
@@ -347,6 +366,7 @@
       btn.disabled = need === 'undo' ? !past.length
         : need === 'redo' ? !future.length
         : need === 'selection' ? !state.selected
+        : need === 'clipboard' ? !state.clipboard
         : need === 'multi' ? shapes < 2
         : need === 'outline' ? shapes < 1
         : false;
@@ -389,6 +409,8 @@
         { label: 'Add character…', cmd: 'add-char' },
         { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
         { sep: true },
+        { label: 'Copy outline', cmd: 'copy-outline', need: 'outline', hint: 'Copy the outlines of this glyph to paste into another glyph (Shift Copy and Paste between glyphs)' },
+        { label: 'Paste outline', cmd: 'paste-outline', need: 'clipboard', hint: 'Replace the outlines of this glyph with the copied outlines; the advance width stays' },
         { label: 'Reverse outline', cmd: 'reverse', hint: 'Reverse the picked outline, or the only outline' },
         { label: 'Remove overlap', cmd: 'merge', need: 'multi', hint: 'Remove overlaps with the polygon clipper (curves stay vector)' },
         { label: 'Subtract', cmd: 'subtract', need: 'multi', hint: 'Cut the picked shape out of the others' },
@@ -423,6 +445,8 @@
         { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
         { sep: true },
         { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
+        { label: 'Languages…', cmd: 'languages', hint: 'Language coverage: the characters each language needs, what is missing, and Generate (Shift Languages)' },
+        { label: 'Appearance…', cmd: 'appearance', hint: 'Colour theme: System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox or One Dark' },
         { sep: true },
         { label: 'Characters tab', cmd: 'tab-characters' },
         { label: 'Craft Fonts tab', cmd: 'tab-craft' },
@@ -552,6 +576,8 @@
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'add-char': addCharacter(); break;
+      case 'copy-outline': copyOutline(); break;
+      case 'paste-outline': pasteOutline(); break;
       case 'delete-point': deleteSelectedNode(); break;
       case 'reverse': reverseOutline(); break;
       case 'merge': mergeOutlines(); break;
@@ -563,6 +589,8 @@
       case 'flip-v': flipGlyph('v'); break;
       case 'rotate-cw': rotateGlyph(); break;
       case 'preview': openPreview(); break;
+      case 'languages': openLanguages(); break;
+      case 'appearance': openAppearance(); break;
       case 'zoom-in': zoomBy(1); break;
       case 'zoom-out': zoomBy(-1); break;
       case 'fit': fitView(); break;
@@ -613,6 +641,7 @@
     state.active = null;
     gesture = null;
     hover = null;
+    snapGuides = null;
     state.tracePreview = null;
   }
 
@@ -1532,6 +1561,51 @@
     state.active = null;
     afterChange();
     flash('Reversed outline ' + (index + 1) + ' (' + count + ' points). TTF export sets the winding of single outlines.');
+  }
+
+  /* Reverse one named outline (the Reverse button of an Outlines row). */
+  function reverseContour(index) {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    const nodes = glyph.contours[index];
+    if (!nodes) return;
+    const count = nodes.length;
+    mutate(function () { glyph.contours[index].reverse(); });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Reversed outline ' + (index + 1) + ' (' + count + ' points). Outer outlines run clockwise.');
+  }
+
+  /* Copy, Paste and Duplicate between glyphs (Shift). The clipboard holds
+   * one glyph's outlines for this session. Paste replaces the picked
+   * glyph's outlines and keeps its advance width. */
+  function copyOutline() {
+    const glyph = currentGlyph();
+    if (!glyph || !glyph.contours.length) { flash('This glyph has no outlines to copy.'); return; }
+    const contours = glyph.contours.map(function (nodes) {
+      return nodes.map(function (n) { return { x: n.x, y: n.y, on: !!n.on }; });
+    });
+    const points = contours.reduce(function (n, c) { return n + c.length; }, 0);
+    state.clipboard = { from: glyph.name || String.fromCodePoint(state.picked), cp: state.picked, contours: contours };
+    afterChange();
+    flash('Copied ' + contours.length + (contours.length === 1 ? ' outline' : ' outlines') + ' (' + points + ' points) from ' + state.clipboard.from + '. Pick another glyph and use Edit › Paste outline.');
+  }
+
+  function pasteOutline() {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    const clip = state.clipboard;
+    if (!clip) { flash('Nothing to paste yet. Use Edit › Copy outline on a glyph first.'); return; }
+    const copy = clip.contours.slice(0, Model.LIMITS.contours).map(function (nodes) {
+      return nodes.slice(0, Model.LIMITS.nodesPerContour).map(function (n) { return { x: n.x, y: n.y, on: !!n.on }; });
+    });
+    mutate(function () { glyph.contours = copy; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    const points = glyph.contours.reduce(function (n, c) { return n + c.length; }, 0);
+    flash('Pasted ' + glyph.contours.length + (glyph.contours.length === 1 ? ' outline' : ' outlines') + ' (' + points + ' points) into ' + glyph.name + ' from ' + clip.from + '. Advance stays ' + glyph.advance + '; Undo brings the old outlines back.');
   }
 
   function mergeOutlines() {
@@ -3004,6 +3078,38 @@
     return { x: view.originX + x * view.scale, y: view.baselineY - y * view.scale };
   }
 
+  /* ---- Build 11: snapping (Shift's Snap to metrics and points) ---- */
+
+  /* The other on-curve points of the glyph, as snap targets. */
+  function onCurvePoints(glyph, skipContour, skipNode) {
+    const out = [];
+    glyph.contours.forEach(function (nodes, c) {
+      nodes.forEach(function (n, i) {
+        if (!n.on) return;
+        if (c === skipContour && i === skipNode) return;
+        out.push({ x: n.x, y: n.y });
+      });
+    });
+    return out;
+  }
+
+  /* Snap (x, y) to the metric lines and the other on-curve points, within
+   * Snap.SNAP_PX screen pixels. off = true (Alt, Ctrl or Cmd held) skips
+   * snapping. Returns the Snap.snapPoint result, or null when off. */
+  function snapNode(glyph, contourIndex, nodeIndex, x, y, off) {
+    if (off || !Snap) return null;
+    return Snap.snapPoint(x, y, {
+      metrics: Snap.metricLines(state.font),
+      points: onCurvePoints(glyph, contourIndex, nodeIndex),
+      threshold: Snap.pxToUnits(Snap.SNAP_PX, view.scale)
+    });
+  }
+
+  function snapGuideOf(res) {
+    if (!res || (!res.guideX && !res.guideY)) return null;
+    return { guideX: res.guideX, guideY: res.guideY };
+  }
+
   function eventPoint(e) {
     const canvas = $('glyph-canvas');
     const rect = canvas.getBoundingClientRect();
@@ -3389,10 +3495,16 @@
       ctx.restore();
     }
 
-    // Points of every outline.
+    // Points of every outline. A point that rests exactly on a metric line
+    // gets a soft halo; the first point of each outline has a small dot.
     if (glyph) {
+      const metricsList = Snap ? Snap.metricLines(state.font) : [];
       for (let c = 0; c < glyph.contours.length; c++) {
         const nodes = glyph.contours[c];
+        let firstOn = -1;
+        for (let k = 0; k < nodes.length; k++) {
+          if (nodes[k].on) { firstOn = k; break; }
+        }
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
           const p = map(node.x, node.y);
@@ -3400,11 +3512,25 @@
           ctx.save();
           ctx.lineWidth = 1.5;
           if (node.on) {
+            if (Snap && Snap.metricAt(node.y, metricsList)) {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+              ctx.fillStyle = col.accent;
+              ctx.globalAlpha = 0.16;
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
             const s = picked ? 8 : 6;
             ctx.fillStyle = picked ? col.accent : col.paper;
             ctx.strokeStyle = col.accent;
             ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
             ctx.strokeRect(p.x - s / 2, p.y - s / 2, s, s);
+            if (i === firstOn && !picked) {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+              ctx.fillStyle = col.accent;
+              ctx.fill();
+            }
           } else {
             ctx.beginPath();
             ctx.arc(p.x, p.y, picked ? 4.5 : 3.5, 0, Math.PI * 2);
@@ -3416,6 +3542,41 @@
           ctx.restore();
         }
       }
+    }
+
+    // Snap guides: the metric line or the other point a dragged or placed
+    // point lines up with (Shift's snap guides).
+    if (snapGuides) {
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = col.accent;
+      ctx.lineWidth = 1;
+      ctx.fillStyle = col.accent;
+      ctx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
+      if (snapGuides.guideX) {
+        const gx = Math.round(X(snapGuides.guideX.value)) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(gx, vTop);
+        ctx.lineTo(gx, vBottom);
+        ctx.stroke();
+        const label = snapGuides.guideX.name ? snapGuides.guideX.name + ' ' + snapGuides.guideX.value : 'x ' + snapGuides.guideX.value;
+        const right = gx + 8 + ctx.measureText(label).width > left + boxW;
+        ctx.textAlign = right ? 'right' : 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(label, right ? gx - 6 : gx + 6, top + 28);
+      }
+      if (snapGuides.guideY) {
+        const gy = Math.round(Y(snapGuides.guideY.value)) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(left + 12, gy);
+        ctx.lineTo(lineEnd, gy);
+        ctx.stroke();
+        const label = snapGuides.guideY.name ? snapGuides.guideY.name + ' ' + snapGuides.guideY.value : 'y ' + snapGuides.guideY.value;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(label, left + 16, gy - 3);
+      }
+      ctx.restore();
     }
 
     // Hint line.
@@ -3537,7 +3698,9 @@
         flash('This shape already has the most points it can hold.');
         return;
       }
-      contour.push({ x: pt.x, y: pt.y, on: true });
+      const penSnap = snapNode(glyph, null, -1, pt.x, pt.y, e.altKey || e.ctrlKey || e.metaKey);
+      contour.push({ x: penSnap ? penSnap.x : pt.x, y: penSnap ? penSnap.y : pt.y, on: true });
+      snapGuides = snapGuideOf(penSnap);
       state.selected = { contour: state.active, node: contour.length - 1 };
       gesture = {
         kind: 'pen',
@@ -3588,14 +3751,18 @@
         flash('This shape already has the most points it can hold.');
         return;
       }
-      anchors.push({ x: pt.x, y: pt.y });
+      const curveSnap = snapNode(glyph, null, -1, pt.x, pt.y, e.altKey || e.ctrlKey || e.metaKey);
+      const cx = curveSnap ? curveSnap.x : pt.x;
+      const cy = curveSnap ? curveSnap.y : pt.y;
+      snapGuides = snapGuideOf(curveSnap);
+      anchors.push({ x: cx, y: cy });
       const next = Curve.smoothContour(anchors);
       if (next.length > Model.LIMITS.nodesPerContour) {
         flash('This shape already has the most points it can hold.');
         return;
       }
       glyph.contours[state.active] = next;
-      const added = next.findIndex(function (n) { return n.on && n.x === pt.x && n.y === pt.y; });
+      const added = next.findIndex(function (n) { return n.on && n.x === cx && n.y === cy; });
       state.selected = added >= 0 ? { contour: state.active, node: added } : null;
       hover = null;
       if (Model.serializeFont(state.font) !== before) remember(before);
@@ -3724,15 +3891,23 @@
         const contour = glyph.contours[gesture.contour];
         const node = contour && contour[gesture.node];
         if (node) {
-          node.x = clamp(pt.x, -Model.LIMITS.coordinate, Model.LIMITS.coordinate);
-          node.y = clamp(pt.y, -Model.LIMITS.coordinate, Model.LIMITS.coordinate);
+          const res = snapNode(glyph, gesture.contour, gesture.node, pt.x, pt.y, e.altKey || e.ctrlKey || e.metaKey);
+          node.x = clamp(res ? res.x : pt.x, -Model.LIMITS.coordinate, Model.LIMITS.coordinate);
+          node.y = clamp(res ? res.y : pt.y, -Model.LIMITS.coordinate, Model.LIMITS.coordinate);
+          snapGuides = snapGuideOf(res);
         }
         requestDraw();
       } else if (gesture.kind === 'pen') {
         if (!gesture.moved && Math.hypot(pt.px - gesture.startPx, pt.py - gesture.startPy) > 6) {
           gesture.moved = true;
         }
-        if (gesture.moved) gesture.ctrl = { x: pt.x, y: pt.y };
+        if (gesture.moved) {
+          const res = snapNode(glyph, gesture.contour, gesture.node, pt.x, pt.y, e.altKey || e.ctrlKey || e.metaKey);
+          gesture.ctrl = { x: res ? res.x : pt.x, y: res ? res.y : pt.y };
+          snapGuides = snapGuideOf(res);
+        } else {
+          snapGuides = null;
+        }
         requestDraw();
       } else if (gesture.kind === 'shape') {
         gesture.x1 = pt.x;
@@ -3757,6 +3932,7 @@
 
   function onPointerUp(e) {
     if (!gesture) return;
+    snapGuides = null;
     const g = gesture;
     gesture = null;
     const canvas = $('glyph-canvas');
@@ -3887,6 +4063,7 @@
     $('insp-shapes').textContent = shapes;
     $('insp-bearings').textContent = bearings;
     updatePathButtons(glyph);
+    renderOutlines(glyph);
     updateCap();
   }
 
@@ -3901,6 +4078,121 @@
     ['merge-btn', 'subtract-btn', 'intersect-btn', 'exclude-btn'].forEach(function (id) {
       const el = $(id);
       if (el) el.disabled = count < 2;
+    });
+  }
+
+  /* Shift's Handle section: when a handle (an off-curve control point) is
+   * picked, set its exact angle and length around its on-curve anchor. */
+  function updateHandleBlock() {
+    const hint = $('handle-hint');
+    const fields = $('handle-fields');
+    if (!hint || !fields) return;
+    const glyph = currentGlyph();
+    const sel = state.selected;
+    let handle = null;
+    if (glyph && sel && glyph.contours[sel.contour]) {
+      const nodes = glyph.contours[sel.contour];
+      const node = nodes[sel.node];
+      if (node && !node.on) {
+        const h = Curve.handleOf(nodes, sel.node);
+        if (h) handle = { contour: sel.contour, node: sel.node, h: h };
+      }
+    }
+    if (!handle) {
+      hint.hidden = false;
+      fields.hidden = true;
+      let picked = null;
+      if (glyph && sel && glyph.contours[sel.contour]) picked = glyph.contours[sel.contour][sel.node] || null;
+      hint.textContent = picked
+        ? 'The picked point is an on-curve point. Pick a handle (a round control point) to set its angle and length.'
+        : 'Pick a handle (a round control point) to set its exact angle and length.';
+      return;
+    }
+    hint.hidden = true;
+    fields.hidden = false;
+    const h = handle.h;
+    const active = document.activeElement;
+    if (active !== $('handle-angle')) $('handle-angle').value = String(Math.round(h.angle * 10) / 10);
+    if (active !== $('handle-length')) $('handle-length').value = String(Math.round(h.length));
+    $('handle-anchor').textContent = 'Outline ' + (handle.contour + 1) + ' · from anchor (' + h.anchor.x + ', ' + h.anchor.y + ')';
+    fields.dataset.contour = String(handle.contour);
+    fields.dataset.node = String(handle.node);
+  }
+
+  function applyHandle() {
+    const fields = $('handle-fields');
+    if (!fields || fields.hidden) return;
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    const c = Number(fields.dataset.contour);
+    const n = Number(fields.dataset.node);
+    const nodes = glyph.contours[c];
+    if (!nodes || !nodes[n] || nodes[n].on) { updateHandleBlock(); return; }
+    const rawAngle = String($('handle-angle').value).trim();
+    const rawLength = String($('handle-length').value).trim();
+    const angle = Number(rawAngle);
+    const length = Number(rawLength);
+    if (rawAngle === '' || rawLength === '' || !Number.isFinite(angle) || !Number.isFinite(length)) {
+      flash('Enter an angle in degrees and a length in font units for the handle.');
+      return;
+    }
+    if (length <= 0) {
+      flash('The handle length must be more than 0 font units.');
+      return;
+    }
+    const next = Curve.moveHandle(nodes, n, angle, length);
+    if (!next || !next[n]) { flash('That point is not a handle.'); return; }
+    const lim = Model.LIMITS.coordinate;
+    if (next[n].x < -lim || next[n].x > lim || next[n].y < -lim || next[n].y > lim) {
+      flash('That handle would leave the drawing area (limit ' + lim + ' units).');
+      return;
+    }
+    mutate(function () { glyph.contours[c] = next; });
+    afterChange();
+    const h2 = Curve.handleOf(glyph.contours[c], n);
+    if (h2) {
+      flash('Handle set: ' + (Math.round(h2.angle * 10) / 10) + '° and ' + Math.round(h2.length) + ' units from (' + h2.anchor.x + ', ' + h2.anchor.y + ').');
+    }
+  }
+
+  /* Shift's Objects sidebar: one row per outline with its direction and a
+   * Reverse button. The first point of each outline has a dot on the canvas. */
+  function renderOutlines(glyph) {
+    const host = $('outline-list');
+    if (!host) return;
+    host.textContent = '';
+    const hint = $('outline-hint');
+    if (!glyph || !glyph.contours.length) {
+      const empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = glyph ? 'This glyph has no outlines yet.' : 'Pick a glyph to see its outlines.';
+      host.appendChild(empty);
+      if (hint) hint.hidden = true;
+      return;
+    }
+    if (hint) hint.hidden = false;
+    glyph.contours.forEach(function (nodes, i) {
+      const dir = Clean.directionOf(nodes);
+      const row = document.createElement('div');
+      row.className = 'outline-row';
+      const info = document.createElement('span');
+      info.className = 'outline-info';
+      const title = document.createElement('b');
+      title.textContent = '#' + (i + 1) + ' · ' + nodes.length + (nodes.length === 1 ? ' point' : ' points');
+      const meta = document.createElement('span');
+      meta.className = 'outline-meta';
+      meta.textContent = dir === 'cw' ? 'Clockwise' : dir === 'ccw' ? 'Counter-clockwise' : 'Line';
+      info.appendChild(title);
+      info.appendChild(meta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn outline-rev';
+      btn.dataset.contour = String(i);
+      btn.textContent = 'Reverse';
+      btn.title = 'Reverse outline ' + (i + 1);
+      row.appendChild(info);
+      row.appendChild(btn);
+      host.appendChild(row);
     });
   }
 
@@ -4002,9 +4294,189 @@
     updatePictureBlock();
   }
 
+  // ---- languages (Shift's language coverage) ----
+
+  /* Every character code the font covers: the glyphs of this project plus
+   * the glyphs of an imported source font. */
+  function fontCodepoints() {
+    const set = new Set();
+    Object.keys(state.font.glyphs).forEach(function (name) {
+      const g = state.font.glyphs[name];
+      if (g && Number.isInteger(g.cp)) set.add(g.cp);
+    });
+    sourceCodepoints().forEach(function (cp) { set.add(cp); });
+    return set;
+  }
+
+  function renderLanguages() {
+    const list = $('lang-list');
+    const detail = $('lang-detail');
+    if (!list || !detail) return;
+    const haveSet = fontCodepoints();
+    list.textContent = '';
+    Langs.LANGUAGES.forEach(function (lang) {
+      const cov = Langs.coverage(haveSet, lang);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'lang-row' + (lang.code === langPicked ? ' sel' : '');
+      row.dataset.code = lang.code;
+      row.setAttribute('aria-pressed', lang.code === langPicked ? 'true' : 'false');
+      const name = document.createElement('span');
+      name.className = 'lang-name';
+      name.textContent = lang.name;
+      const count = document.createElement('span');
+      count.className = 'lang-count';
+      count.textContent = cov.have.length + ' / ' + cov.total;
+      const bar = document.createElement('span');
+      bar.className = 'lang-bar';
+      const fill = document.createElement('span');
+      fill.className = 'lang-fill';
+      fill.style.width = Math.round(cov.have.length / cov.total * 100) + '%';
+      bar.appendChild(fill);
+      row.appendChild(name);
+      row.appendChild(count);
+      row.appendChild(bar);
+      list.appendChild(row);
+    });
+    const lang = Langs.language(langPicked) || Langs.LANGUAGES[0];
+    langPicked = lang.code;
+    const cov = Langs.coverage(haveSet, lang);
+    detail.textContent = '';
+    const head = document.createElement('h3');
+    head.textContent = lang.name + ' · ' + cov.have.length + ' of ' + cov.total + ' characters';
+    detail.appendChild(head);
+    const chars = document.createElement('div');
+    chars.className = 'lang-chars';
+    cov.list.forEach(function (item) {
+      const chip = document.createElement('span');
+      chip.className = 'lang-chip ' + (item.have ? 'on' : 'off');
+      chip.textContent = String.fromCodePoint(item.cp);
+      chip.title = codeLabel(item.cp) + (item.have ? ' — in this font' : ' — missing');
+      chars.appendChild(chip);
+    });
+    detail.appendChild(chars);
+    const sub = document.createElement('p');
+    sub.className = 'hint';
+    sub.textContent = cov.missing.length
+      ? 'Filled chips are in this font; outlined chips are missing. Generate adds the missing characters as empty glyphs.'
+      : 'This font has every character ' + lang.name + ' needs.';
+    detail.appendChild(sub);
+    const gen = $('lang-gen');
+    if (gen) {
+      gen.disabled = !cov.missing.length;
+      gen.textContent = cov.missing.length
+        ? 'Generate ' + cov.missing.length + ' missing glyph' + (cov.missing.length === 1 ? '' : 's')
+        : 'Nothing missing';
+    }
+  }
+
+  function openLanguages() {
+    renderLanguages();
+    openDialog('langs-dialog');
+  }
+
+  function generateMissing() {
+    const lang = Langs.language(langPicked);
+    if (!lang) return;
+    const cov = Langs.coverage(fontCodepoints(), lang);
+    if (!cov.missing.length) { flash(lang.name + ' has every character it needs in this font.'); return; }
+    const missing = cov.missing.slice();
+    let added = 0;
+    let full = false;
+    mutate(function () {
+      for (const cp of missing) {
+        if (Object.keys(state.font.glyphs).length >= Model.LIMITS.glyphs) { full = true; break; }
+        if (Model.addGlyph(state.font, cp)) added++;
+      }
+    });
+    afterChange();
+    renderLanguages();
+    const after = Langs.coverage(fontCodepoints(), lang);
+    let note = added
+      ? 'Added ' + added + ' empty glyph' + (added === 1 ? '' : 's') + ' for ' + lang.name + '.'
+      : 'No glyphs were added for ' + lang.name + '.';
+    if (full) note += ' The font is full (' + Model.LIMITS.glyphs + ' glyphs).';
+    if (after.missing.length) note += ' ' + after.missing.length + ' character' + (after.missing.length === 1 ? ' is' : 's are') + ' still missing.';
+    else note += ' ' + lang.name + ' is complete.';
+    $('lang-note').textContent = note;
+    flash(note);
+  }
+
+  // ---- appearance: colour themes (Shift's Settings › Appearance) ----
+
+  function systemDark() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  function themeIdOf(id) {
+    return THEMES.some(function (t) { return t.id === id; }) ? id : 'system';
+  }
+
+  /* System follows the computer: data-theme becomes light or dark. Without
+   * the attribute the stylesheet already follows the media query. */
+  function applyTheme() {
+    const active = state.theme === 'system' ? (systemDark() ? 'dark' : 'light') : state.theme;
+    document.documentElement.setAttribute('data-theme', active);
+  }
+
+  function loadTheme() {
+    let id = 'system';
+    try { id = localStorage.getItem(THEME_KEY) || 'system'; } catch (err) { /* storage is off */ }
+    state.theme = themeIdOf(id);
+    applyTheme();
+  }
+
+  function setTheme(id) {
+    state.theme = themeIdOf(id);
+    try { localStorage.setItem(THEME_KEY, state.theme); } catch (err) { /* storage is off */ }
+    applyTheme();
+    renderThemes();
+    drawGlyphCanvas(); // the canvas reads its colours from the stylesheet
+  }
+
+  function renderThemes() {
+    const host = $('theme-list');
+    if (!host) return;
+    host.textContent = '';
+    const active = state.theme === 'system' ? (systemDark() ? 'dark' : 'light') : state.theme;
+    THEMES.forEach(function (t) {
+      const row = document.createElement('label');
+      row.className = 'theme-row';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'fc-theme';
+      input.value = t.id;
+      input.checked = state.theme === t.id;
+      input.addEventListener('change', function () { if (input.checked) setTheme(t.id); });
+      const sw = document.createElement('span');
+      sw.className = 'theme-swatch';
+      sw.dataset.theme = t.id === 'system' ? active : t.id;
+      sw.setAttribute('aria-hidden', 'true');
+      sw.textContent = 'Aa';
+      const name = document.createElement('span');
+      name.className = 'theme-name';
+      name.textContent = t.name;
+      const note = document.createElement('span');
+      note.className = 'theme-note';
+      note.textContent = t.note;
+      row.appendChild(input);
+      row.appendChild(sw);
+      row.appendChild(name);
+      row.appendChild(note);
+      host.appendChild(row);
+    });
+  }
+
+  function openAppearance() {
+    renderThemes();
+    openDialog('theme-dialog');
+  }
+
   // ---- build number ----
 
   async function loadBuild() {
+    // file:// cannot fetch: the static build marks in index.html stay.
+    if (location.protocol === 'file:') return;
     try {
       const res = await fetch('./build.json', { cache: 'no-store' });
       if (!res.ok) return;
@@ -4055,6 +4527,29 @@
   });
   $('val-fix-all').addEventListener('click', fixValidateAll);
   $('val-close').addEventListener('click', function () { $('validate-dialog').close(); });
+
+  // ---- Build 11: Handle, Outlines, Languages and Appearance ----
+  $('handle-apply').addEventListener('click', applyHandle);
+  ['handle-angle', 'handle-length'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyHandle(); }
+    });
+  });
+  $('outline-list').addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('.outline-rev') : null;
+    if (!btn) return;
+    reverseContour(Number(btn.dataset.contour));
+  });
+  $('langs-btn').addEventListener('click', openLanguages);
+  $('lang-close').addEventListener('click', function () { $('langs-dialog').close(); });
+  $('lang-gen').addEventListener('click', generateMissing);
+  $('lang-list').addEventListener('click', function (e) {
+    const row = e.target && e.target.closest ? e.target.closest('.lang-row') : null;
+    if (!row) return;
+    langPicked = row.dataset.code;
+    renderLanguages();
+  });
+  $('theme-close').addEventListener('click', function () { $('theme-dialog').close(); });
   $('val-list').addEventListener('click', function (e) {
     const btn = e.target && e.target.closest ? e.target.closest('.val-fix') : null;
     if (!btn || btn.disabled) return;
@@ -4415,7 +4910,10 @@
 
   if (window.matchMedia) {
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
-    if (dark.addEventListener) dark.addEventListener('change', drawGlyphCanvas);
+    if (dark.addEventListener) dark.addEventListener('change', function () {
+      if (state.theme === 'system') { applyTheme(); renderThemes(); }
+      drawGlyphCanvas();
+    });
   }
 
   window.addEventListener('beforeunload', saveNow);
@@ -4428,6 +4926,7 @@
   buildMenubar();
   const hadSaved = loadSaved();
   loadLibraryPrefs();
+  loadTheme();
   $('cell-size').value = String(state.gridCols);
   setTab(state.tab);
   renderCraftPanel();

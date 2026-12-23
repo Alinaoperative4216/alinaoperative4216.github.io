@@ -514,6 +514,56 @@
     return { nodes: nodes, anchors: anchors };
   }
 
+  /* A handle is an off-curve control point and the on-curve anchor it
+   * belongs to: the nearest on-curve point before it in the contour,
+   * wrapping around. Shift's Handle panel sets the exact angle and length
+   * of the picked handle. Angle is in degrees from the positive x axis,
+   * counter-clockwise (0 to 360); length is in font units. Returns null
+   * when the node is not an off-curve control point. */
+  function handleOf(nodes, index) {
+    if (!Array.isArray(nodes) || index < 0 || index >= nodes.length) return null;
+    const node = nodes[index];
+    if (!node || node.on) return null;
+    const n = nodes.length;
+    let anchorIndex = -1;
+    for (let k = 1; k < n; k++) {
+      const j = (index - k + n) % n;
+      if (nodes[j] && nodes[j].on) { anchorIndex = j; break; }
+    }
+    if (anchorIndex < 0) return null;
+    const a = nodes[anchorIndex];
+    const dx = node.x - a.x;
+    const dy = node.y - a.y;
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (angle < 0) angle += 360;
+    if (angle >= 360) angle = 0;
+    return {
+      index: index,
+      anchorIndex: anchorIndex,
+      anchor: { x: a.x, y: a.y },
+      point: { x: node.x, y: node.y },
+      angle: angle,
+      length: Math.hypot(dx, dy)
+    };
+  }
+
+  /* Set the angle (degrees, counter-clockwise from the positive x axis)
+   * and the length (font units, more than 0) of the handle at index,
+   * around its anchor. Returns a new node list, or null when the index is
+   * not a handle or the numbers are not usable. Coordinates stay whole
+   * font units, like the rest of the model; the caller checks the limits. */
+  function moveHandle(nodes, index, angleDeg, length) {
+    const h = handleOf(nodes, index);
+    if (!h || !Number.isFinite(angleDeg) || !Number.isFinite(length) || length <= 0) return null;
+    const rad = angleDeg * Math.PI / 180;
+    const x = round(h.anchor.x + length * Math.cos(rad));
+    const y = round(h.anchor.y + length * Math.sin(rad));
+    const out = nodes.map(function (n, i) {
+      return i === index ? { x: x, y: y, on: false } : { x: n.x, y: n.y, on: n.on !== false };
+    });
+    return out;
+  }
+
   return {
     normalize: normalize,
     segments: segments,
@@ -532,6 +582,8 @@
     flipY: flipY,
     rotateQuarter: rotateQuarter,
     translate: translate,
-    countNodes: countNodes
+    countNodes: countNodes,
+    handleOf: handleOf,
+    moveHandle: moveHandle
   };
 });
