@@ -2,7 +2,18 @@
  *
  * buildTTF(font, options) -> Uint8Array, ten tables, no library, offline:
  * OS/2, cmap, glyf, head, hhea, hmtx, loca, maxp, name, post; plus a `kern`
- * table (format 0) when the project has kerning pairs.
+ * table (format 0) and a `GPOS` table when the project has kerning pairs
+ * (12 tables with kerning).
+ *
+ * Kerning is written twice (Build 8):
+ * - `kern` (format 0): the legacy table. Older apps read it; some newer
+ *   apps ignore it.
+ * - `GPOS`: an OpenType `kern` feature for apps that ignore `kern`. The
+ *   lookup is one PairPos subtable, valueFormat1 = XAdvance. It is written
+ *   as class-based PairPos format 2 (pair classes: left glyphs with the
+ *   same row of values share a class, right glyphs with the same column
+ *   share a class) when that is smaller than the pair-by-pair format 1;
+ *   otherwise format 1. Scripts: DFLT and latn, feature tag 'kern'.
  *
  * - A drawn font (font.glyphs) writes .notdef and every glyph with a
  *   codepoint, in codepoint order. A single contour drawn counter-clockwise
@@ -587,13 +598,13 @@
 
   // ---- assembly ----
 
-  /* kern table (version 0, one horizontal format 0 subtable) from the
-   * project's kerning pairs. Pairs are matched by the codepoint of each
-   * glyph name, so pairs on source glyphs work too. Returns null when there
-   * are no usable pairs. */
-  function buildKern(font, entries) {
+  /* The project's kerning pairs as glyph ids, sorted by pair key
+   * (left gid * 65536 + right gid): [{ key, left, right, value }]. Pairs are
+   * matched by the codepoint of each glyph name, so pairs on source glyphs
+   * work too. Unknown glyphs and 0 values are skipped. */
+  function kernPairs(font, entries) {
     const pairs = Array.isArray(font.kerning) ? font.kerning : [];
-    if (!pairs.length) return null;
+    if (!pairs.length) return [];
     const gidByCp = new Map();
     for (const e of entries) {
       if (e.cp !== null && e.cp !== undefined) gidByCp.set(e.cp, e.gid);
@@ -616,8 +627,210 @@
       seen.add(key);
       list.push({ key: key, left: lg, right: rg, value: value });
     }
-    if (!list.length) return null;
     list.sort(function (a, b) { return a.key - b.key; });
+    return list;
+  }
+
+  /* ---- GPOS (OpenType kerning feature) ---- */
+
+  /* Coverage table, format 2 (ranges). `gids` sorted and unique. */
+  function coverageTable(gids) {
+    const ranges = [];
+    let index = 0;
+    for (const g of gids) {
+      const last = ranges[ranges.length - 1];
+      if (last && g === last.end + 1) last.end = g;
+      else ranges.push({ start: g, end: g, index: index });
+      index++;
+    }
+    const w = new Writer(4 + 6 * ranges.length);
+    w.u16(2);
+    w.u16(ranges.length);
+    for (const r of ranges) { w.u16(r.start); w.u16(r.end); w.u16(r.index); }
+    return w.out();
+  }
+
+  /* ClassDef table, format 2 (ranges). `items`: [{ gid, cls }] sorted by gid,
+   * cls > 0; glyphs left out are class 0. */
+  function classDefTable(items) {
+    const ranges = [];
+    for (const it of items) {
+      const last = ranges[ranges.length - 1];
+      if (last && it.cls === last.cls && it.gid === last.end + 1) last.end = it.gid;
+      else ranges.push({ start: it.gid, end: it.gid, cls: it.cls });
+    }
+    const w = new Writer(4 + 6 * ranges.length);
+    w.u16(2);
+    w.u16(ranges.length);
+    for (const r of ranges) { w.u16(r.start); w.u16(r.end); w.u16(r.cls); }
+    return w.out();
+  }
+
+  /* PairPos format 1: one PairSet per left glyph, pairs of (right gid, value). */
+  function pairPosFormat1(list) {
+    const groups = new Map();
+    for (const p of list) {
+      if (!groups.has(p.left)) groups.set(p.left, []);
+      groups.get(p.left).push(p);
+    }
+    const lefts = Array.from(groups.keys()).sort(function (a, b) { return a - b; });
+    const cov = coverageTable(lefts);
+    const sets = lefts.map(function (left) {
+      const recs = groups.get(left).slice().sort(function (a, b) { return a.right - b.right; });
+      const w = new Writer(2 + 4 * recs.length);
+      w.u16(recs.length);
+      for (const r of recs) { w.u16(r.right); w.i16(r.value); }
+      return w.out();
+    });
+    const headerLen = 10 + 2 * lefts.length;
+    let off = headerLen + cov.length;
+    const offsets = sets.map(function (s) { const o = off; off += s.length; return o; });
+    const w = new Writer(off);
+    w.u16(1); // posFormat
+    w.u16(headerLen); // coverageOffset
+    w.u16(0x0004); // valueFormat1: XAdvance
+    w.u16(0); // valueFormat2
+    w.u16(lefts.length); // pairSetCount
+    for (const o of offsets) w.u16(o);
+    w.bytes(cov);
+    for (const s of sets) w.bytes(s);
+    return w.out();
+  }
+
+  /* PairPos format 2: pair classes. Left glyphs with the same row of values
+   * share class 1..n; right glyphs with the same column share class 1..m;
+   * class 0 is "all other glyphs" and holds zeros. Returns null when the
+   * matrix does not fit a 16-bit subtable offset. */
+  function pairPosFormat2(list) {
+    const rows = new Map();
+    const cols = new Map();
+    for (const p of list) {
+      if (!rows.has(p.left)) rows.set(p.left, new Map());
+      rows.get(p.left).set(p.right, p.value);
+      if (!cols.has(p.right)) cols.set(p.right, new Map());
+      cols.get(p.right).set(p.left, p.value);
+    }
+    const signature = function (map) {
+      return Array.from(map.entries())
+        .sort(function (a, b) { return a[0] - b[0]; })
+        .map(function (e) { return e[0] + ':' + e[1]; })
+        .join(',');
+    };
+    const lefts = Array.from(rows.keys()).sort(function (a, b) { return a - b; });
+    const rights = Array.from(cols.keys()).sort(function (a, b) { return a - b; });
+    const leftClass = new Map();
+    const byRow = new Map();
+    for (const l of lefts) {
+      const s = signature(rows.get(l));
+      if (!byRow.has(s)) byRow.set(s, byRow.size + 1);
+      leftClass.set(l, byRow.get(s));
+    }
+    const rightClass = new Map();
+    const byCol = new Map();
+    for (const r of rights) {
+      const s = signature(cols.get(r));
+      if (!byCol.has(s)) byCol.set(s, byCol.size + 1);
+      rightClass.set(r, byCol.get(s));
+    }
+    const class1Count = byRow.size + 1;
+    const class2Count = byCol.size + 1;
+    if (class1Count * class2Count * 2 > 60000) return null;
+    const cov = coverageTable(lefts);
+    const cd1 = classDefTable(lefts.map(function (g) { return { gid: g, cls: leftClass.get(g) }; }));
+    const cd2 = classDefTable(rights.map(function (g) { return { gid: g, cls: rightClass.get(g) }; }));
+    // Layout: 16-byte header, then the value matrix, then coverage and the
+    // class tables. OTS (the browser's font sanitizer) reads the value
+    // records right after the header and wants the class tables after them.
+    const matrixLen = class1Count * class2Count * 2;
+    const covOff = 16 + matrixLen;
+    const cd1Off = covOff + cov.length;
+    const cd2Off = cd1Off + cd1.length;
+    const total = cd2Off + cd2.length;
+    if (total > 65535) return null;
+    const w = new Writer(total);
+    w.u16(2); // posFormat
+    w.u16(covOff);
+    w.u16(0x0004); // valueFormat1: XAdvance
+    w.u16(0); // valueFormat2
+    w.u16(cd1Off); // classDef1Offset
+    w.u16(cd2Off); // classDef2Offset
+    w.u16(class1Count);
+    w.u16(class2Count);
+    const matrix = new Array(class1Count * class2Count).fill(0);
+    for (const p of list) matrix[leftClass.get(p.left) * class2Count + rightClass.get(p.right)] = p.value;
+    for (const v of matrix) w.i16(v);
+    w.bytes(cov);
+    w.bytes(cd1);
+    w.bytes(cd2);
+    return w.out();
+  }
+
+  /* GPOS table: version 1.0, scripts DFLT and latn (default LangSys), one
+   * 'kern' feature, one lookup (type 2, PairPos) with one subtable. Returns
+   * null when there are no usable pairs. */
+  function buildGPOS(font, entries) {
+    const list = kernPairs(font, entries);
+    if (!list.length) return null;
+    let sub = pairPosFormat2(list);
+    if (!sub) sub = pairPosFormat1(list);
+    else {
+      const plain = pairPosFormat1(list);
+      if (plain.length <= sub.length) sub = plain;
+    }
+
+    // Script table: default LangSys -> feature 0. Both scripts share it.
+    const script = new Writer(10);
+    script.u16(4); // defaultLangSysOffset
+    script.u16(0); // langSysCount
+    script.u16(0); // lookupOrder (reserved)
+    script.u16(0xFFFF); // requiredFeatureIndex
+    script.u16(1); // featureIndexCount
+    script.u16(0); // featureIndices[0]
+    const scriptData = script.out();
+    const scriptList = new Writer(14 + scriptData.length);
+    scriptList.u16(2);
+    scriptList.tag('DFLT'); scriptList.u16(14);
+    scriptList.tag('latn'); scriptList.u16(14);
+    scriptList.bytes(scriptData);
+    const scriptListData = scriptList.out();
+
+    const featureList = new Writer(14);
+    featureList.u16(1);
+    featureList.tag('kern'); featureList.u16(8);
+    featureList.u16(0); // featureParams
+    featureList.u16(1); // lookupIndexCount
+    featureList.u16(0); // lookupListIndices[0]
+    const featureListData = featureList.out();
+
+    const lookupList = new Writer(4 + 8 + sub.length);
+    lookupList.u16(1);
+    lookupList.u16(4);
+    lookupList.u16(2); // lookupType: PairPos
+    lookupList.u16(0); // lookupFlag
+    lookupList.u16(1); // subTableCount
+    lookupList.u16(8); // subtable offset
+    lookupList.bytes(sub);
+    const lookupListData = lookupList.out();
+
+    const scriptOff = 10;
+    const featureOff = scriptOff + scriptListData.length;
+    const lookupOff = featureOff + featureListData.length;
+    const w = new Writer(lookupOff + lookupListData.length);
+    w.u32(0x00010000);
+    w.u16(scriptOff);
+    w.u16(featureOff);
+    w.u16(lookupOff);
+    w.bytes(scriptListData);
+    w.bytes(featureListData);
+    w.bytes(lookupListData);
+    return w.out();
+  }
+
+  /* kern table (version 0, one horizontal format 0 subtable) from the
+   * project's kerning pairs. Returns null when there are no usable pairs. */
+  function buildKern(font, entries) {
+    const list = kernPairs(font, entries);
+    if (!list.length) return null;
     const n = list.length;
     let pow = 1;
     let sel = 0;
@@ -739,6 +952,8 @@
     ];
     const kern = buildKern(font || {}, entries);
     if (kern) tables.push({ tag: 'kern', data: kern });
+    const gpos = buildGPOS(font || {}, entries);
+    if (gpos) tables.push({ tag: 'GPOS', data: gpos });
     return assemble(tables);
   }
 

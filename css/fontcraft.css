@@ -726,3 +726,11 @@ select.btn { padding: 4px 6px; }
 }
 .send-block .btn-row .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
 .send-block .btn-row .btn.primary { color: var(--accent-ink); }
+
+/* Spacing dialog: auto-spacing help (Build 8) */
+.sp-auto { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
+.sp-auto .sp-h { margin-top: 8px; }
+.sp-auto .sp-add { margin-bottom: 2px; }
+.sp-auto .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
+.sp-auto-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.sp-auto .hint { margin: 4px 0 0; }

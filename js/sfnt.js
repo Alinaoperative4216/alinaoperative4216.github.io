@@ -106,7 +106,7 @@
     if (!bytes || bytes.length < 12) throw new Error('This file is too short to be a font.');
     const sfnt = u32(bytes, 0);
     if (sfnt === 0x74746366) throw new Error('Font collections (.ttc) are not supported. Use one .ttf or .otf file.');
-    if (sfnt === 0x774F4646 || sfnt === 0x774F4632) throw new Error('WOFF files are not supported here. Use the .ttf or .otf file.');
+    if (sfnt === 0x774F4646 || sfnt === 0x774F4632) throw new Error('This is a WOFF file. Unpack it first with FontCraftWOFF.toSfnt, then parse the sfnt bytes.');
     if (sfnt !== 0x00010000 && sfnt !== 0x4F54544F && sfnt !== 0x74727565) {
       throw new Error('This file is not a TrueType or OpenType font.');
     }

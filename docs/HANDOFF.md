@@ -22,13 +22,13 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 7)
+## State of the work (Build 8)
 
-- `build.json`: app `fontcraft`, version 1, revision 8, build 7. The bottom
-  bar reads `Build <build>` (7); the badge reads `v1 · 8`. `#build-rev` has a
-  static fallback (` · 8`), so the revision also shows on `file://`.
-- Tests: 99, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
-  `ttf` 12, `vector` 8, `curve` 10, `trace` 7, `woff` 5, `spacing` 6,
+- `build.json`: app `fontcraft`, version 1, revision 9, build 8. The bottom
+  bar reads `Build <build>` (8); the badge reads `v1 · 9`. `#build-rev` has a
+  static fallback (` · 9`), so the revision also shows on `file://`.
+- Tests: 111, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+  `ttf` 14, `vector` 8, `curve` 10, `trace` 7, `woff` 10, `spacing` 11,
   `zip` 5, `starter` 5, `send` 6, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
@@ -36,11 +36,47 @@ site. `index.html` must stay at the repo root for Pages to find it.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules). Only the first download of a Craft Fonts entry
   needs a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/zip.js`, `js/starter.js`,
-  `js/send.js`, `js/app.js` at `?v=7`; `js/ttf.js`, `js/woff.js`,
-  `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=6`; `js/vector.js`,
+- Module `?v=` marks: `css/fontcraft.css`, `js/ttf.js`, `js/woff.js`,
+  `js/spacing.js`, `js/vendor/brotli-encode.js`, `js/app.js` at `?v=8`;
+  `js/zip.js`, `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`,
   `js/curve.js`, `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at
   `?v=3`.
+- Build 8 check (Cloud browser on a local server, 1280×800; real Chromium in
+  the VM on `file://`; no page errors; only the harmless `build.json` fetch
+  message offline):
+  - Tests: 111 pass (GPOS format 1 and format 2, WOFF/WOFF2 unpack with the
+    vendored Brotli decoder on a font, transformed-WOFF2 refusals,
+    auto-spacing).
+  - GPOS (fontTools 4.69 + OTS 9.2): two pairs write format 1 (`DFLT`/`latn`,
+    `kern`, PairPos, vf1 4, vf2 0, AV −60, VA +40); 26 pairs (5 left × 5 right
+    at −40 plus A/a −10) write format 2 with 3 × 3 classes (A class 1; B–E
+    class 2; V–Z class 1; a class 2). All 26 pairs read back from the class
+    matrix and match `kern`. OTS accepts the TTF and WOFF2. Exports from the
+    UI (TTF 1,188 bytes, WOFF 864, WOFF2 460) and the Send ZIP hold both
+    `GPOS` and `kern` with AV −60 and 12 tables; the `FontFace` check passes.
+  - Auto-spacing (cloud + offline): the Spacing dialog shows `Tight (30)`,
+    `Normal (60)`, `Loose (100)`, `Equal sides` and the hint `Side bearings:
+    tight 30, normal 60, loose 100 units (at 1000 units per em). Each press
+    is one undo step.`; Normal on two drawn glyphs gave `Side bearings set to
+    60 left and 60 right on 2 glyphs.` (A advance 540, x 60); Ctrl+Z in the
+    dialog restored A advance 600; Equal sides 90 on the two glyphs; Loose
+    100; the strip rebuilt with the new font each time. With an imported
+    source, `Copy advance from the source` is shown: after setting A to 800
+    it reported `Copied the advance width from the source font: 1 glyph
+    changed of 1.` and A went back to 640; a second press reported all
+    glyphs already match. Without a source the button is hidden.
+  - Import (offline Chromium, real files): a fontTools-made `.woff` (zlib,
+    browser `DecompressionStream`) → `Imported Web Source Test Regular · 96
+    glyphs · 1000 units per em. TrueType vector nodes stay exact. Unpacked
+    from WOFF.`; FontCraft's own `.woff2` → `… Unpacked from WOFF2.` (vendor
+    decoder in the browser); a fontTools `.woff2` (transformed `glyf`) and a
+    test file with the same flags → `Cannot import …: This WOFF2 file uses the
+    transformed glyf table. FontCraft can import WOFF2 files with plain tables
+    only (a WOFF2 written by FontCraft, or convert the font to .ttf and import
+    that).`; **Open…** with `.woff` works too; a plain `.ttf` still imports
+    without the extra sentence.
+  - Offline `file://`: 16 classic scripts, 0 modules, no network requests;
+    first-run start screen; labels `Build 8` / `v1 · 9` / ` · 9`.
 - Build 7 check (Cloud browser on a local server, 1280×800 and 600×900, and
   real Chromium in the VM on `file://`; no page errors):
   - First visit (storage cleared, autosave on unload blocked): the Start a
@@ -206,7 +242,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 7)
+## What the app is (Build 8)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -286,6 +322,27 @@ Built so far:
      focused handle move 10 units (Shift: 1). One drag = one undo step; the
      dialog has its own `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` handler so undo
      works while a field has focus; the readout follows undo and redo.
+   - **Auto-spacing help (Build 8):** `js/spacing.js` adds `sideBearings`,
+     `bearingPresets` (3%, 6%, 10% of the em: 30 / 60 / 100), `applyBearings`,
+     `equalSpacing`, `copySourceAdvances`. In `#spacing-dialog`, section
+     `#sp-pane-auto`: `#sp-bear-tight`, `#sp-bear-normal`, `#sp-bear-loose`
+     (labels show the value for this font), `#sp-equal` (`Equal sides`),
+     `#sp-source-advance` (hidden unless `state.source` is set) and the hint
+     `#sp-auto-hint`. `syncSpacingAuto()` runs on `openSpacing()`;
+     `autoSpace(kind)` wraps each press in one undo step (`remember` +
+     `afterChange`), writes the result to `#sp-readout` and flashes it.
+     `applyBearings` / `equalSpacing` move the outlines and set the advance
+     to left + width + right for every glyph with contours; plain glyphs
+     (space, `.notdef`) stay. `copySourceAdvances` sets the advance of each
+     project glyph to `source.advance(gid)` for the same codepoint.
+   - **Import `.woff` / `.woff2` (Build 8):** `importFontBytes` checks the
+     first 4 bytes: `wOFF` or `wOF2` → `WOFF.toSfnt(bytes)` → sfnt bytes →
+     `Sfnt.parse`; IndexedDB stores the unpacked sfnt bytes, so the key and
+     restore work as for `.ttf`. `openAnyFile` also sniffs `wOF2`. The flash
+     adds `Unpacked from WOFF.` or `Unpacked from WOFF2.`. `#font-file` and
+     `#open-file` accept `.woff` and `.woff2`; menu hints and titles name
+     them. A transformed WOFF2 (glyf, loca, hmtx or other) shows the
+     `WOFF.toSfnt` error in the flash.
    - **Start screen and starter sets (Build 7):** `js/starter.js`
      (`FontCraftStarter`: `SETS`, `find`, `glyphCount`, `fontFor`). Dialog
      `#start-dialog` opens on the first visit (when `loadSaved()` found no
@@ -343,7 +400,12 @@ Built so far:
    ten tables, checksums, `cmap` format 4 and/or 12, designer (ID 9) and
    licence (ID 13), plus a `kern` table (Build 6: version 0, one horizontal
    format 0 subtable, pairs sorted by glyph id, non-zero pairs only, none
-   when the project has no pairs). `js/woff.js` (`FontCraftWOFF`) wraps the
+   when the project has no pairs) and a `GPOS` table (Build 8: version 1.0,
+   scripts `DFLT` and `latn`, feature `kern`, lookup type 2 PairPos with
+   valueFormat1 0x0004 and valueFormat2 0, one subtable; class-based format
+   2 when it is not larger than format 1 — header, value matrix, coverage,
+   ClassDef format 2 — else format 1; 12 tables with kerning). Both tables
+   come from one `kernPairs` list. `js/woff.js` (`FontCraftWOFF`) wraps the
    same TTF bytes: `buildWOFF` (WOFF 1.0: 44-byte header, 20-byte entries,
    zlib per table via `CompressionStream('deflate')`, stored raw when not
    smaller, blocks padded to 4) and `buildWOFF2` (WOFF2: 48-byte header,
@@ -351,20 +413,30 @@ Built so far:
    3, others 0 — one Brotli stream via `window.FontCraftBrotli`, file padded
    to 4 bytes). The page downloads `<family>.ttf` / `.woff` / `.woff2` with
    `exportFont(kind)`, loads the bytes with `FontFace` and reports
-   `Font check: pass` (or the failure), byte size, table count (11 with
+   `Font check: pass` (or the failure), byte size, table count (12 with
    kerning), glyph count, kerning pair count and the short Craft Fonts store
    sentence (`For the Craft apps: the Craft Fonts store.`); the full store
    paths go in the title (tooltip) of `#status-left`. Export buttons `#export-ttf-btn`, `#export-woff-btn`,
    `#export-woff2-btn` (and File menu items) are disabled while an export
    runs. Source merge: unchanged glyphs copied raw, CFF glyphs converted,
    edited glyphs replaced, new glyphs appended.
+   **Web font import (Build 8):** `js/woff.js` also reads: `toSfnt(bytes,
+   { inflate?, brotliDecompress? })` → `{ sfnt, format: 'woff' | 'woff2' }`,
+   with `unpackWOFF` (zlib inflate via `DecompressionStream('deflate')` in
+   the page, `zlib.inflateSync` in Node; stored tables copied) and
+   `unpackWOFF2` (directory read, UIntBase128 lengths, one Brotli stream
+   decoded with `window.FontCraftBrotliDecode` from the vendor bundle; any
+   transformed table is refused with a message that names it). Tables are
+   put back in tag order with fresh checksums and `head.checkSumAdjustment`,
+   so a FontCraft WOFF/WOFF2 unpacks to the same bytes as its TTF.
 8. **Autosave and files:** localStorage `fontcraft.project.v1` (debounced
    250 ms, flushed on hide/unload) and `fontcraft.ui.v1`. **Save** writes
    `<family>.fontcraft.json`; **Open…** reads a project or a font; **New**
    starts a blank font; `Ctrl+S` saves. **+ Character** adds a character.
 
-Not built yet: OpenType `GPOS` kerning features, transformed-`glyf` WOFF2,
-CFF/`.otf` export and `.woff`/`.woff2` input (later). Left out of Build 5 on purpose: VectorCraft's colour and grayscale
+Not built yet: transformed-`glyf` WOFF2 (export and import), loading the
+707 KB Brotli script only at the first WOFF2 use, CFF/`.otf` export (later).
+Left out of Build 5 on purpose: VectorCraft's colour and grayscale
 trace, gradients, strokes, live shapes, OpenType features and variable axes
 (a font glyph here is a single-colour outline); the picture guide is not
 saved in the project file.
@@ -374,18 +446,18 @@ saved in the project file.
     index.html              studio shell; holds the ?v= marks
     css/fontcraft.css       one stylesheet, PressCraft colour tokens, light + dark
     js/model.js             the font project document and shape helpers
-    js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours
-    js/ttf.js               writes a .ttf: ten tables, checksums, source merge
+    js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours; errors name WOFF
+    js/ttf.js               writes a .ttf: ten tables, checksums, source merge, kern + GPOS
     js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
     js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate
     js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
-    js/woff.js              writes .woff (zlib per table) and .woff2 (Brotli) from the TTF
-    js/spacing.js           spacing and kerning math: pairs, sample layout
+    js/woff.js              writes .woff (zlib per table) and .woff2 (Brotli) from the TTF; unpacks .woff/.woff2 to sfnt
+    js/spacing.js           spacing and kerning math: pairs, sample layout, auto-spacing (bearings, equal sides, source advances)
     js/zip.js               small ZIP writer (stored entries) for the Craft Fonts package
     js/starter.js           starter sets for the start screen
     js/send.js              Craft Fonts store paths, fonts.css and README.txt for the package
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
-    js/vendor/brotli-encode.js   Brotli encoder from npm brotli 1.3.3 (MIT), sets window.FontCraftBrotli
+    js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
     js/view.js              zoom and pan math (font box layout on the canvas)
     js/app.js               the studio: tools, canvas, menus, history, storage, inspector, import/export
@@ -416,13 +488,17 @@ API. The other modules follow the same pattern (`FontCraftSfnt`,
 `FontCraftTTF`, `FontCraftVector`, `FontCraftCurve`, `FontCraftTrace`,
 `FontCraftWOFF`, `FontCraftSpacing`, `FontCraftZip`, `FontCraftStarter`,
 `FontCraftSend`, `FontCraftCatalog`; the vendored
-clipper sets `window.polygonClipping`; the vendored Brotli encoder sets
-`window.FontCraftBrotli` and is browser-only). That is how the page stays
-double-click offline and still has tests. `js/vendor/brotli-encode.js` is a
-bundle of npm `brotli` 1.3.3 (MIT) made with bun, with two small patches:
-`build/encode.js` ends with `module.exports=b;` (the browser branch does not
-export its module object) and the entry sets a `globalThis.Browser.T` shim
-that decodes `build/mem.js` with the package's own decoder.
+clipper sets `window.polygonClipping`; the vendored Brotli script sets
+`window.FontCraftBrotli` and `window.FontCraftBrotliDecode` and is
+browser-only (Node tests load it with `vm.runInThisContext`). That is how
+the page stays double-click offline and still has tests.
+`js/vendor/brotli-encode.js` is a bundle of npm `brotli` 1.3.3 (MIT) made
+with bun, with three small patches: `build/encode.js` ends with
+`module.exports=b;` (the browser branch does not export its module object),
+the entry sets a `globalThis.Browser.T` shim that decodes `build/mem.js` with
+the package's own decoder, and the bundle's decoder (`dec/*`,
+`BrotliDecompressBuffer`, already inside) is exported as
+`globalThis.FontCraftBrotliDecode`.
 
 ## Storage
 
@@ -460,10 +536,10 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `zip.js`, `starter.js`, `send.js` and
-   `app.js` are `?v=7`; `ttf.js`, `woff.js`, `spacing.js` and
-   `vendor/brotli-encode.js` are `?v=6`; `vector.js`, `curve.js` and
-   `trace.js` are `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
+   `?v=` mark in `index.html` (CSS, `ttf.js`, `woff.js`, `spacing.js`,
+   `vendor/brotli-encode.js` and `app.js` are `?v=8`; `zip.js`, `starter.js`
+   and `send.js` are `?v=7`; `vector.js`, `curve.js` and `trace.js` are
+   `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
    `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
@@ -492,6 +568,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 6 | `ab46c82` | WOFF and WOFF2 export (`js/woff.js`, `js/vendor/brotli-encode.js` from npm `brotli` 1.3.3), spacing and kerning dialog (`js/spacing.js`, `kern` table in `js/ttf.js`), Craft Fonts store named in the export text, static `#build-rev` fallback. Tests 83; `build.json` revision 7, build 6 |
 | docs | `aecf052` | Build 6 row and the Build 6 checks added to the build history |
 | 7 | `1d9c0e3` | Start screen and starter sets (`js/starter.js`), Send to Craft Fonts (`js/send.js`, `js/zip.js`, dialog with store path and ZIP package), shorter export flash, fuller `js/woff.js` comment, `AGENTS.md`. Tests 99; `build.json` revision 8, build 7 |
+| 8 | PENDING | OpenType `GPOS` kerning with pair classes next to `kern` (`js/ttf.js`), auto-spacing help in the Spacing dialog (`js/spacing.js`, `js/app.js`), import of `.woff` and `.woff2` (`js/woff.js` `toSfnt`, decoder exported from the vendor bundle, `js/app.js`), `js/sfnt.js` WOFF message. Tests 111; `build.json` revision 9, build 8 |
 | docs | `968b856` | Build 7 row and the Build 7 checks added to the build history |
 
 ## Docs index
@@ -504,18 +581,15 @@ root git is a different repo: never stage or commit FontCraft there.
 
 ## Next steps
 
-1. **GPOS kerning:** write an OpenType `GPOS` `kern` feature (with pair
-   classes) next to or instead of the legacy `kern` table; some apps ignore
-   `kern`.
-2. **Auto-spacing help:** side-bearing presets, an equal-spacing pass, and
-   "copy advance from the source font" for imported fonts.
-3. **Smaller WOFF2:** transformed `glyf`/`loca`; load the 707 KB Brotli
-   script only at the first WOFF2 use.
-4. **Import `.woff` and `.woff2`:** the vendored brotli package also has a
-   decoder.
-5. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+1. **Smaller WOFF2:** transformed `glyf`/`loca` on export, and the matching
+   decoder so a WOFF2 from another tool (Google Fonts and most others) can be
+   imported; load the 707 KB Brotli script only at the first WOFF2 use.
+2. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-6. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+3. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+   straight), a "fit to the source bearings" variant, and kerning hints for
+   common pairs.
+4. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -524,7 +598,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (99 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (111 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

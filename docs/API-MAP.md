@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 7).
+Last update: December 23, 2026 (Build 8).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -122,12 +122,26 @@ the glyphs that were looked at).
   epoch ms (default: now) for `head.created`/`modified`. `source` is a parsed
   `SfntFont` from the same font as `font.source`; its glyphs are merged with
   the overlay (`font.glyphs`). Tables: `OS/2`, `cmap`, `glyf`, `head`,
-  `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, plus `kern` (Build 6) when
-  the project has at least one usable kerning pair. A font with no outlines
-  at all gets a 4-byte zero `glyf` table (OTS refuses a zero-length `glyf`).
+  `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, plus `kern` (Build 6) and
+  `GPOS` (Build 8) when the project has at least one usable kerning pair
+  (12 tables with kerning). A font with no outlines at all gets a 4-byte
+  zero `glyf` table (OTS refuses a zero-length `glyf`).
+- `kernPairs(font, entries)` (internal): the pair list both kerning tables
+  use — `[{ key, left, right, value }]` with glyph ids, sorted by pair key;
+  value 0, unknown glyphs and duplicates skipped.
 - `kern` (internal `buildKern(font, entries)`): version 0, one horizontal
   format 0 subtable (coverage `0x0001`), subtable header 14 bytes + 6 bytes
-  per pair; pairs sorted by glyph id, value 0 and unknown glyphs skipped.
+  per pair; pairs sorted by glyph id.
+- `GPOS` (internal `buildGPOS(font, entries)`): version 1.0; ScriptList
+  `DFLT` and `latn` (shared default LangSys, feature 0), FeatureList tag
+  `kern`, LookupList one lookup type 2 (PairPos), flag 0, one subtable,
+  valueFormat1 `0x0004` (XAdvance), valueFormat2 0. Subtable: class-based
+  PairPos **format 2** when it is not larger than format 1 (left glyphs with
+  the same row of values share a class, right glyphs with the same column
+  share a class; layout = 16-byte header, value matrix, Coverage format 2
+  ranges, ClassDef format 2 ranges — OTS reads the matrix right after the
+  header and wants the class tables after it), else PairPos **format 1**
+  (Coverage format 2, one PairSet per left glyph).
 - `tableChecksum(bytes)`, `signedArea(nodes)`, `cleanContours(contours,
   reverseSingle)`.
 
@@ -272,7 +286,28 @@ Web font containers around the TrueType bytes from `js/ttf.js` (Build 6).
   order with no padding; the file is padded to 4 bytes after the stream
   (OTS checks `Round4(offset + length)`).
 - `readSfnt(bytes)` → `{ flavor, tables: [{ tag, data, checksum }] }`.
-- `options`: `{ source?, now?, sfnt?, deflate?, brotli? }`. `sfnt` lets the
+- `toSfnt(bytes, options)` → `Promise<{ sfnt: Uint8Array, format: 'woff' | 'woff2' }>`
+  (Build 8): unpacks a web font to plain sfnt bytes for `js/sfnt.js` —
+  tables in tag order, 4-byte aligned, checksums and `head.checkSumAdjustment`
+  recomputed (a FontCraft WOFF or WOFF2 unpacks to its exact TTF bytes).
+  Throws for short files, other data, WOFF tables outside the file or with
+  the wrong inflated size, and WOFF2 files with a transformed table (the
+  message names the table).
+- `unpackWOFF(bytes, options)` → `Promise<Uint8Array>`: WOFF 1.0 → sfnt.
+  Each block with `compLength < origLength` is inflated (`DecompressionStream('deflate')`
+  in the page; `zlib.inflateSync` first in Node); stored blocks are copied.
+- `unpackWOFF2(bytes, options)` → `Promise<Uint8Array>`: WOFF2 → sfnt. Reads
+  the table directory (flags, tag, UIntBase128 lengths) and decodes the one
+  Brotli stream with `window.FontCraftBrotliDecode` (or `options.brotliDecompress`),
+  then cuts it into tables in directory order. Null transforms only: for
+  `glyf`/`loca` version 3, for every other table version 0; any other
+  transform version throws `This WOFF2 file uses the transformed <tag>
+  table...`.
+- `options` for `toSfnt`: `{ inflate?, brotliDecompress? }` — `inflate` is
+  `async (bytes) => Uint8Array`, `brotliDecompress` is `(bytes) => Uint8Array`
+  (default `window.FontCraftBrotliDecode`; Node tests pass zlib or load the
+  vendor script with `vm`).
+- `options` for the writers: `{ source?, now?, sfnt?, deflate?, brotli? }`. `sfnt` lets the
   app build the TTF once and pass the same bytes to both writers. `deflate`
   is `async (bytes) => Uint8Array`; `brotli` is `(bytes, { quality }) =>
   Uint8Array` (default `window.FontCraftBrotli`; Node tests pass zlib).
@@ -281,7 +316,8 @@ Web font containers around the TrueType bytes from `js/ttf.js` (Build 6).
 
 ## `js/spacing.js`
 
-Spacing and kerning math over the font object (Build 6).
+Spacing and kerning math over the font object (Build 6; auto-spacing in
+Build 8).
 
 - `kernFor(font, leftName, rightName)` → the pair value, or `0`.
 - `setKern(font, leftName, rightName, value)` → the stored value or `null`.
@@ -293,6 +329,24 @@ Spacing and kerning math over the font object (Build 6).
   `kern` = kerning between this glyph and the next), `width` = pen position
   after the last advance.
 - `textCps(text)` → codepoints of a sample string.
+- `sideBearings(glyph)` → `{ lsb, rsb, width }` from the outline bounds and
+  the advance, or `null` when the glyph has no outline.
+- `bearingPresets(unitsPerEm)` → `[{ id: 'tight' | 'normal' | 'loose', label,
+  value }]` with 3%, 6% and 10% of the em (30 / 60 / 100 at 1000 upm; bad em
+  → 1000).
+- `applyBearings(font, left, right)` → `{ glyphs, left, right }`. For every
+  glyph with an outline (not space, `.notdef` or any plain glyph): move the
+  nodes so the left side bearing is `left`, set the advance to
+  `left + width + right` (0..16384; negatives clamp to 0). Changes `font` in
+  place; idempotent.
+- `equalSpacing(font)` → `{ glyphs, value }`: one equal-spacing pass —
+  `value` = rounded average of all lsb/rsb values of the outlined glyphs,
+  then both side bearings of each outlined glyph are set to `value`.
+- `copySourceAdvances(font, source)` → `{ glyphs, changed }`: sets each
+  project glyph's advance to `source.advance(source.gidForCp(cp))` when the
+  source has that codepoint (`source`: a parsed SfntFont or an object with
+  `hasCp`, `gidForCp`, `advance`). `changed` counts glyphs whose advance
+  differed.
 
 ## `js/zip.js`
 
@@ -352,15 +406,21 @@ exports.
 
 ## `js/vendor/brotli-encode.js`
 
-Brotli encoder for WOFF2, browser only (Build 6). Bundle of npm `brotli`
-1.3.3 (`compress.js`, `build/encode.js`, `build/mem.js`, `dec/*`,
-`base64-js`; (c) 2015 Devon Govett; MIT), built with bun into one classic
-script (about 707 KB). Sets `window.FontCraftBrotli(bytes, { quality })` →
-`Uint8Array`. Two patches in the bundle: `build/encode.js` ends with
-`module.exports=b;` (its browser branch does not export the module object),
-and `shim.mjs` defines `globalThis.Browser.T(url, onload)` which unpacks
-`build/mem.js` (a Brotli-compressed memory image) with the package's own
-decoder. Do not edit it by hand; rebuild from the package if it ever moves.
+Brotli encoder and decoder for WOFF2, browser only (Build 6; decoder
+exported in Build 8). Bundle of npm `brotli` 1.3.3 (`compress.js`,
+`build/encode.js`, `build/mem.js`, `dec/*`, `base64-js`; (c) 2015 Devon
+Govett; MIT), built with bun into one classic script (about 707 KB). Sets
+`window.FontCraftBrotli(bytes, { quality })` → `Uint8Array` (encoder) and
+`window.FontCraftBrotliDecode(bytes)` → `Uint8Array` (decoder;
+`BrotliDecompressBuffer` from the `dec/*` code the bundle already held).
+Three patches in the bundle: `build/encode.js` ends with `module.exports=b;`
+(its browser branch does not export the module object), `shim.mjs` defines
+`globalThis.Browser.T(url, onload)` which unpacks `build/mem.js` (a
+Brotli-compressed memory image) with the package's own decoder, and the last
+line adds `globalThis.FontCraftBrotliDecode=fe.default;` (the decoder module
+is already loaded there as `fe`). Do not edit it by hand otherwise; rebuild
+from the package if it ever moves. Node tests load it with
+`vm.runInThisContext` to test encoder and decoder together.
 
 ## `js/app.js` and browser storage
 
@@ -380,8 +440,10 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Build 6 and Build 7: the spacing sample,
-mode and open state, and the Send package stay in memory (`spacing`,
-`sendBuild` in `js/app.js`); the kerning pairs live in the project
-(`font.kerning`). The start screen opens when `fontcraft.project.v1` is
-missing on load and adds no key of its own.
+`fontcraft.ui.v1` is unchanged by Builds 6–8: the spacing sample, mode and
+open state, and the Send package stay in memory (`spacing`, `sendBuild` in
+`js/app.js`); the kerning pairs live in the project (`font.kerning`).
+Auto-spacing changes only the project (node positions and advances, one undo
+step each). Imported `.woff`/`.woff2` sources are stored unpacked as sfnt
+bytes under the sfnt key. The start screen opens when `fontcraft.project.v1`
+is missing on load and adds no key of its own.

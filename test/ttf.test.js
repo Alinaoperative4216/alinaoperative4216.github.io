@@ -244,7 +244,7 @@ test('TTF kern table: version 0, format 0, pairs in glyph-id order', () => {
   ];
   const bytes = TTF.buildTTF(font, { now: new Date(0) });
   const dir = readDirectory(bytes);
-  assert.equal(dir.num, 11, 'ten tables plus kern');
+  assert.equal(dir.num, 12, 'ten tables plus kern and GPOS');
   assert.ok(dir.tables.kern);
   const parse = Sfnt.parse(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -274,7 +274,174 @@ test('TTF kern table: a pair on an unknown glyph is skipped and an empty list wr
   const font = sampleFont();
   font.kerning = [{ left: 'A', right: 'nope', value: -50 }];
   const bytes = TTF.buildTTF(font, { now: new Date(0) });
-  assert.equal(readDirectory(bytes).num, 10, 'no usable pair: no kern table');
+  const dir = readDirectory(bytes);
+  assert.equal(dir.num, 10, 'no usable pair: no kern table and no GPOS table');
+  assert.equal(dir.tables.kern, undefined);
+  assert.equal(dir.tables.GPOS, undefined);
   const plain = Model.createFont({ family: 'No Kern' });
   assert.equal(readDirectory(TTF.buildTTF(plain, { now: new Date(0) })).num, 10);
+});
+
+/* Minimal GPOS reader for the tests: scripts, features, lookup 0 subtable 0
+ * (PairPos format 1 or 2) and the kerning value for a pair of glyph ids. */
+function readGPOS(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dir = readDirectory(bytes);
+  const base = dir.tables.GPOS.offset;
+  const u16 = (o) => view.getUint16(base + o, false);
+  const i16 = (o) => view.getInt16(base + o, false);
+  const tagAt = (o) => String.fromCharCode(bytes[base + o], bytes[base + o + 1], bytes[base + o + 2], bytes[base + o + 3]);
+  const out = { version: view.getUint32(base, false), scripts: [], features: [], lookupType: 0, lookupFlag: 0, subCount: 0 };
+  const scriptOff = u16(4);
+  const featureOff = u16(6);
+  const lookupOff = u16(8);
+  const scriptCount = u16(scriptOff);
+  for (let i = 0; i < scriptCount; i++) {
+    const o = scriptOff + 2 + 6 * i;
+    out.scripts.push({ tag: tagAt(o), off: scriptOff + u16(o + 4) });
+  }
+  // Default LangSys of the first script.
+  const st = out.scripts[0].off;
+  const ls = st + u16(st);
+  out.langSys = { lookupOrder: u16(ls), required: u16(ls + 2), features: [] };
+  for (let i = 0, n = u16(ls + 4); i < n; i++) out.langSys.features.push(u16(ls + 6 + 2 * i));
+  for (let i = 0, n = u16(featureOff); i < n; i++) {
+    const o = featureOff + 2 + 6 * i;
+    const f = featureOff + u16(o + 4);
+    const lookups = [];
+    for (let k = 0, m = u16(f + 2); k < m; k++) lookups.push(u16(f + 4 + 2 * k));
+    out.features.push({ tag: tagAt(o), params: u16(f), lookups: lookups });
+  }
+  const lk = lookupOff + u16(lookupOff + 2);
+  out.lookupType = u16(lk);
+  out.lookupFlag = u16(lk + 2);
+  out.subCount = u16(lk + 4);
+  const sub = lk + u16(lk + 6);
+  out.format = u16(sub);
+  out.valueFormat1 = u16(sub + 4);
+  out.valueFormat2 = u16(sub + 6);
+  const coverage = function (rel) {
+    const b = sub + rel;
+    const fmt = u16(b);
+    const list = [];
+    if (fmt === 1) {
+      for (let i = 0, n = u16(b + 2); i < n; i++) list.push(u16(b + 4 + 2 * i));
+    } else {
+      for (let i = 0, n = u16(b + 2); i < n; i++) {
+        const o = b + 4 + 6 * i;
+        for (let g = u16(o); g <= u16(o + 2); g++) list.push(g);
+      }
+    }
+    return list;
+  };
+  const classDef = function (rel) {
+    const b = sub + rel;
+    const map = new Map();
+    const fmt = u16(b);
+    if (fmt === 1) {
+      const start = u16(b + 2);
+      for (let i = 0, n = u16(b + 4); i < n; i++) map.set(start + i, u16(b + 6 + 2 * i));
+    } else {
+      for (let i = 0, n = u16(b + 2); i < n; i++) {
+        const o = b + 4 + 6 * i;
+        for (let g = u16(o); g <= u16(o + 2); g++) map.set(g, u16(o + 4));
+      }
+    }
+    return map;
+  };
+  out.coverage = coverage(u16(sub + 2));
+  if (out.format === 1) {
+    out.pairSets = [];
+    for (let i = 0, n = u16(sub + 8); i < n; i++) out.pairSets.push(sub + u16(sub + 10 + 2 * i));
+  } else {
+    out.classDef1 = classDef(u16(sub + 8));
+    out.classDef2 = classDef(u16(sub + 10));
+    out.class1Count = u16(sub + 12);
+    out.class2Count = u16(sub + 14);
+    out.matrixAt = sub + 16;
+  }
+  out.at = sub;
+  out.kern = function (left, right) {
+    if (!out.coverage.includes(left)) return 0;
+    if (out.format === 1) {
+      const set = out.pairSets[out.coverage.indexOf(left)];
+      for (let i = 0, n = u16(set); i < n; i++) {
+        if (u16(set + 2 + 4 * i) === right) return i16(set + 4 + 4 * i);
+      }
+      return 0;
+    }
+    const c1 = out.classDef1.get(left) || 0;
+    const c2 = out.classDef2.get(right) || 0;
+    return view.getInt16(base + out.matrixAt + (c1 * out.class2Count + c2) * 2, false);
+  };
+  return out;
+}
+
+test('GPOS: a kern feature is written next to the legacy kern table', () => {
+  const font = sampleFont();
+  font.kerning = [
+    { left: 'V', right: 'A', value: 40 },
+    { left: 'A', right: 'V', value: -60 },
+    { left: 'A', right: 'X', value: 0 },
+    { left: 'A', right: 'nope', value: -70 }
+  ];
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const dir = readDirectory(bytes);
+  assert.equal(dir.num, 12, 'ten tables plus kern and GPOS');
+  assert.ok(dir.tables.kern && dir.tables.GPOS);
+  const parse = Sfnt.parse(bytes);
+  const g = readGPOS(bytes);
+  assert.equal(g.version, 0x00010000, 'GPOS 1.0');
+  assert.deepEqual(g.scripts.map((s) => s.tag), ['DFLT', 'latn']);
+  assert.equal(g.langSys.required, 0xFFFF, 'no required feature');
+  assert.deepEqual(g.langSys.features, [0]);
+  assert.deepEqual(g.features.map((f) => f.tag), ['kern']);
+  assert.deepEqual(g.features[0].lookups, [0]);
+  assert.equal(g.lookupType, 2, 'PairPos');
+  assert.equal(g.lookupFlag, 0);
+  assert.equal(g.subCount, 1);
+  assert.equal(g.valueFormat1, 0x0004, 'XAdvance only');
+  assert.equal(g.valueFormat2, 0);
+  assert.equal(g.format, 1, 'two pairs: pair-by-pair format');
+  const a = parse.gidForCp(65), v = parse.gidForCp(86), x = parse.gidForCp(88);
+  assert.deepEqual(g.coverage, [a, v].sort((m, n) => m - n));
+  assert.equal(g.kern(a, v), -60);
+  assert.equal(g.kern(v, a), 40);
+  assert.equal(g.kern(a, x), 0, 'a 0 pair is not written');
+  assert.equal(g.kern(v, v), 0, 'a pair that is not there is 0');
+});
+
+test('GPOS: shared rows and columns become pair classes (format 2)', () => {
+  const font = sampleFont();
+  font.kerning = [];
+  for (const l of 'ABCDE') for (const r of 'VWXYZ') font.kerning.push({ left: l, right: r, value: -40 });
+  font.kerning.push({ left: 'A', right: 'a', value: -10 });
+  const bytes = TTF.buildTTF(font, { now: new Date(0) });
+  const parse = Sfnt.parse(bytes);
+  const g = readGPOS(bytes);
+  assert.equal(g.format, 2, 'class-based subtable is smaller here');
+  assert.equal(g.class1Count, 3, 'class 0 plus A and the B..E class');
+  assert.equal(g.class2Count, 3, 'class 0 plus V..Z and a');
+  const a = parse.gidForCp(65), b = parse.gidForCp(66), v = parse.gidForCp(86), z = parse.gidForCp(90), lowerA = parse.gidForCp(97);
+  assert.equal(g.classDef1.get(a), 1);
+  assert.equal(g.classDef1.get(b), 2);
+  assert.equal(g.classDef1.get(parse.gidForCp(69)), 2, 'E shares the B class');
+  assert.equal(g.classDef2.get(v), 1);
+  assert.equal(g.classDef2.get(z), 1, 'Z shares the V class');
+  assert.equal(g.classDef2.get(lowerA), 2);
+  for (const l of 'ABCDE') {
+    for (const r of 'VWXYZ') assert.equal(g.kern(parse.gidForCp(l.codePointAt(0)), parse.gidForCp(r.codePointAt(0))), -40, l + r);
+  }
+  assert.equal(g.kern(a, lowerA), -10);
+  assert.equal(g.kern(b, lowerA), 0, 'B pairs with no a');
+  assert.equal(g.kern(lowerA, v), 0, 'a is not a left glyph in any pair');
+  // Every pair in the legacy kern table agrees with GPOS.
+  const k = readDirectory(bytes).tables.kern;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const n = view.getUint16(k.offset + 10, false);
+  assert.equal(n, 26);
+  for (let i = 0; i < n; i++) {
+    const o = k.offset + 18 + 6 * i;
+    assert.equal(g.kern(view.getUint16(o, false), view.getUint16(o + 2, false)), view.getInt16(o + 4, false), 'pair ' + i + ' matches kern');
+  }
 });

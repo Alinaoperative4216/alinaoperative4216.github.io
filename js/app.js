@@ -341,10 +341,10 @@
       items: [
         { label: 'Start screen…', cmd: 'start', hint: 'Start a blank font or a starter set, or open a file' },
         { label: 'New font', cmd: 'new', hint: 'Start a new blank font' },
-        { label: 'Open…', keys: 'Ctrl+O', cmd: 'open', hint: 'Open a .fontcraft.json project or a TTF/OTF font file' },
+        { label: 'Open…', keys: 'Ctrl+O', cmd: 'open', hint: 'Open a .fontcraft.json project or a .ttf, .otf, .woff or .woff2 font file' },
         { label: 'Save', keys: 'Ctrl+S', cmd: 'save', hint: 'Save the project as a .fontcraft.json file' },
         { sep: true },
-        { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf or .otf font for editing in vector mode' },
+        { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf, .otf, .woff or .woff2 font for editing in vector mode' },
         { label: 'Import picture…', cmd: 'import-picture', hint: 'Load a picture as a guide for the picked character and trace it' },
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
         { sep: true },
@@ -796,7 +796,7 @@
       const head = new Uint8Array(buf, 0, Math.min(4, len));
       const isFont = len >= 12 && (
         (head[0] === 0 && head[1] === 1 && head[2] === 0 && head[3] === 0) ||
-        tag4(head) === 'OTTO' || tag4(head) === 'true' || tag4(head) === 'ttcf' || tag4(head) === 'wOFF'
+        tag4(head) === 'OTTO' || tag4(head) === 'true' || tag4(head) === 'ttcf' || tag4(head) === 'wOFF' || tag4(head) === 'wOF2'
       );
       if (isFont) {
         await importFontBytes(new Uint8Array(buf), file.name);
@@ -830,9 +830,28 @@
   }
 
   async function importFontBytes(bytes, fileName) {
+    // .woff and .woff2 files are unpacked to plain sfnt first (Build 8).
+    let sfntBytes = bytes;
+    let unpacked = '';
+    const sig = bytes.length >= 4 ? tag4(bytes) : '';
+    if (sig === 'wOFF' || sig === 'wOF2') {
+      setStatus('Unpacking ' + fileName + '…');
+      try {
+        const web = await WOFF.toSfnt(bytes);
+        sfntBytes = web.sfnt;
+        unpacked = web.format === 'woff' ? ' Unpacked from WOFF.' : ' Unpacked from WOFF2.';
+      } catch (err) {
+        clearTimeout(statusTimer);
+        statusTimer = 0;
+        flash('Cannot import ' + fileName + ': ' + (err && err.message ? err.message : 'not a font') + '.', 10000);
+        return;
+      }
+      clearTimeout(statusTimer);
+      statusTimer = 0;
+    }
     let sfnt;
     try {
-      sfnt = Sfnt.parse(bytes);
+      sfnt = Sfnt.parse(sfntBytes);
     } catch (err) {
       flash('Cannot import ' + fileName + ': ' + (err && err.message ? err.message : 'not a font') + '.', 8000);
       return;
@@ -843,9 +862,9 @@
       state.srcCps = null;
       state.working = {};
       ensurePicked();
-      await storeSource(sfnt.key, bytes);
+      await storeSource(sfnt.key, sfntBytes);
       afterChange();
-      flash('Source font connected: ' + fileName + '. Your edits are kept.');
+      flash('Source font connected: ' + fileName + '. Your edits are kept.' + unpacked);
       return;
     }
     state.source = sfnt;
@@ -877,14 +896,14 @@
     state.picked = 65;
     ensurePicked();
     setTab('characters');
-    const stored = await storeSource(sfnt.key, bytes);
+    const stored = await storeSource(sfnt.key, sfntBytes);
     afterChange();
     saveNow();
     const how = sfnt.outline === 'cff'
       ? 'CFF curves become quadratic vector nodes (within 0.25 unit).'
       : 'TrueType vector nodes stay exact.';
     const keep = stored ? '' : ' Browser storage is off: the font stays in memory for this tab only.';
-    flash('Imported ' + sfnt.family + ' ' + sfnt.style + ' · ' + sfnt.glyphCount.toLocaleString('en-US') + ' glyphs · ' + sfnt.unitsPerEm + ' units per em. ' + how + keep, 9000);
+    flash('Imported ' + sfnt.family + ' ' + sfnt.style + ' · ' + sfnt.glyphCount.toLocaleString('en-US') + ' glyphs · ' + sfnt.unitsPerEm + ' units per em. ' + how + unpacked + keep, 9000);
   }
 
   async function importFontFile(input) {
@@ -2051,10 +2070,66 @@
 
   function openSpacing() {
     fillSpacingSelects();
+    syncSpacingAuto();
     $('sp-sample').value = spacing.text;
     setSpacingMode(spacing.mode, true);
     openDialog('spacing-dialog');
     ensureSpacingFont();
+  }
+
+  /* Auto-spacing help (Build 8): preset buttons show their unit value for
+   * this font; the source-advance button is shown only with a source font. */
+  function syncSpacingAuto() {
+    const upm = state.font.unitsPerEm || 1000;
+    const presets = Spacing.bearingPresets(upm);
+    presets.forEach(function (p) {
+      const btn = $('sp-bear-' + p.id);
+      if (!btn) return;
+      btn.textContent = p.label + ' (' + p.value + ')';
+      btn.title = 'Set the left and the right side bearing to ' + p.value + ' units on every glyph with an outline';
+    });
+    const hint = $('sp-auto-hint');
+    if (hint) {
+      hint.textContent = 'Side bearings: ' + presets.map(function (p) { return p.label.toLowerCase() + ' ' + p.value; }).join(', ') +
+        ' units (at ' + upm + ' units per em). Each press is one undo step.';
+    }
+    const src = $('sp-source-advance');
+    if (src) src.hidden = !state.source;
+  }
+
+  /* One undo step for each auto-spacing action. */
+  function autoSpace(kind) {
+    const before = Model.serializeFont(state.font);
+    let message = '';
+    const none = 'No glyphs with an outline yet. Draw a glyph first.';
+    if (kind === 'tight' || kind === 'normal' || kind === 'loose') {
+      const p = Spacing.bearingPresets(state.font.unitsPerEm || 1000).find(function (x) { return x.id === kind; });
+      const r = Spacing.applyBearings(state.font, p.value, p.value);
+      if (!r.glyphs) { flash(none); return; }
+      message = 'Side bearings set to ' + r.left + ' left and ' + r.right + ' right on ' + r.glyphs + (r.glyphs === 1 ? ' glyph.' : ' glyphs.');
+    } else if (kind === 'equal') {
+      const r = Spacing.equalSpacing(state.font);
+      if (!r.glyphs) { flash(none); return; }
+      message = 'Equal side bearings: ' + r.value + ' units left and right on ' + r.glyphs + (r.glyphs === 1 ? ' glyph.' : ' glyphs.');
+    } else if (kind === 'source') {
+      if (!state.source) { flash('No source font is connected to this project.'); return; }
+      const r = Spacing.copySourceAdvances(state.font, state.source);
+      if (!r.glyphs) { flash('No glyph in this project matches a glyph in the source font.'); return; }
+      message = r.changed
+        ? 'Copied the advance width from the source font: ' + r.changed + (r.changed === 1 ? ' glyph changed' : ' glyphs changed') + ' of ' + r.glyphs + '.'
+        : 'All ' + r.glyphs + ' matching glyphs already use the source font advance width.';
+    } else {
+      return;
+    }
+    if (Model.serializeFont(state.font) !== before) {
+      remember(before);
+      afterChange();
+    } else {
+      renderSpacing();
+    }
+    spacing.last = null;
+    if ($('sp-readout')) $('sp-readout').textContent = message;
+    flash(message);
   }
 
   function setSpacingMode(mode, quiet) {
@@ -3480,6 +3555,11 @@
   $('sp-strip').addEventListener('pointerdown', spacingDragStart);
   $('sp-strip').addEventListener('keydown', spacingKeydown);
   $('sp-pair-add').addEventListener('click', addSpacingPair);
+  $('sp-bear-tight').addEventListener('click', function () { autoSpace('tight'); });
+  $('sp-bear-normal').addEventListener('click', function () { autoSpace('normal'); });
+  $('sp-bear-loose').addEventListener('click', function () { autoSpace('loose'); });
+  $('sp-equal').addEventListener('click', function () { autoSpace('equal'); });
+  $('sp-source-advance').addEventListener('click', function () { autoSpace('source'); });
   $('sp-close').addEventListener('click', function () {
     const dlg = $('spacing-dialog');
     if (dlg && dlg.open) dlg.close();

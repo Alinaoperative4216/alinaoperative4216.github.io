@@ -1,9 +1,34 @@
-/* FontCraft — write WOFF and WOFF2 web fonts (js/woff.js).
+/* FontCraft — write and read WOFF and WOFF2 web fonts (js/woff.js).
  *
  * buildWOFF(font, options)  -> Promise<Uint8Array>   (WOFF 1.0, zlib per table)
  * buildWOFF2(font, options) -> Promise<Uint8Array>   (WOFF2, Brotli stream)
  * readSfnt(bytes) -> { flavor, tables: [{ tag, data, checksum }] }
+ * toSfnt(bytes, options) -> Promise<{ sfnt: Uint8Array, format: 'woff' | 'woff2' }>
+ *     Unpacks a .woff or .woff2 file back to plain sfnt bytes for
+ *     js/sfnt.js (Build 8: importing web fonts).
  * KNOWN_TAGS -> the 63 tag names of the WOFF2 table directory, in spec order
+ *
+ * ---- reading web fonts (Build 8) ----
+ *
+ * toSfnt(bytes, { inflate?, brotliDecompress? }) reads the container and
+ * returns the sfnt bytes (flavor from the header, tables sorted by tag,
+ * 4-byte aligned, checksums computed). The page then parses the sfnt with
+ * js/sfnt.js as usual; saved sources are kept as sfnt bytes.
+ *
+ * - WOFF 1.0: each table block with compLength < origLength is inflated
+ *   with zlib (DecompressionStream('deflate') in the page, zlib.inflateSync
+ *   in Node); a block with compLength = origLength is stored as it is.
+ *   The result must have origLength bytes.
+ * - WOFF2: the table directory is read (flags, tag, UIntBase128 lengths) and
+ *   the single Brotli stream is decoded with window.FontCraftBrotliDecode
+ *   (the decoder in js/vendor/brotli-encode.js), then cut into tables in
+ *   directory order. FontCraft writes no transforms and reads only plain
+ *   tables: a WOFF2 whose glyf, loca, hmtx or other table uses a WOFF2
+ *   transform (most WOFF2 files from other tools transform glyf/loca) is
+ *   refused with a clear message that names the transformed table.
+ * - options: inflate = async (bytes) => Uint8Array (zlib inflate, WOFF 1.0);
+ *   brotliDecompress = (bytes) => Uint8Array (Brotli decode, WOFF2). Tests
+ *   pass zlib functions; Node has no window.FontCraftBrotliDecode.
  *
  * Both writers wrap the TrueType font written by js/ttf.js (the ten outline
  * tables plus `kern` when the project has kerning pairs; 11 tables with
@@ -284,10 +309,203 @@
     return out;
   }
 
+  // ---- reading .woff and .woff2 back to sfnt (Build 8) ----
+
+  function byTag(a, b) { return a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0; }
+
+  function checksumOf(bytes) {
+    let sum = 0;
+    const n = bytes.length;
+    for (let i = 0; i < n; i += 4) {
+      const b0 = bytes[i];
+      const b1 = i + 1 < n ? bytes[i + 1] : 0;
+      const b2 = i + 2 < n ? bytes[i + 2] : 0;
+      const b3 = i + 3 < n ? bytes[i + 3] : 0;
+      sum = (sum + (((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0)) >>> 0;
+    }
+    return sum >>> 0;
+  }
+
+  /* Plain sfnt from a table list: directory sorted by tag, 4-byte aligned,
+   * fresh checksums. */
+  function assembleSfnt(flavor, tables) {
+    const sorted = tables.slice().sort(byTag);
+    const n = sorted.length;
+    let pow = 1;
+    let sel = 0;
+    while (pow * 2 <= n) { pow *= 2; sel++; }
+    const searchRange = pow * 16;
+    let size = 12 + 16 * n;
+    const offsets = [];
+    for (const t of sorted) { offsets.push(size); size += align4(t.data.length); }
+    const out = new Uint8Array(size);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, flavor, false);
+    dv.setUint16(4, n, false);
+    dv.setUint16(6, searchRange, false);
+    dv.setUint16(8, sel, false);
+    dv.setUint16(10, n * 16 - searchRange, false);
+    let headOffset = -1;
+    for (let i = 0; i < n; i++) {
+      const o = 12 + 16 * i;
+      const t = sorted[i];
+      let sum;
+      if (t.tag === 'head') {
+        // head checksum is taken with checkSumAdjustment = 0.
+        const zeroed = t.data.slice();
+        zeroed[8] = zeroed[9] = zeroed[10] = zeroed[11] = 0;
+        sum = checksumOf(zeroed);
+        headOffset = offsets[i];
+      } else {
+        sum = checksumOf(t.data);
+      }
+      for (let k = 0; k < 4; k++) out[o + k] = t.tag.charCodeAt(k) & 0xFF;
+      dv.setUint32(o + 4, sum, false);
+      dv.setUint32(o + 8, offsets[i], false);
+      dv.setUint32(o + 12, t.data.length, false);
+    }
+    for (let i = 0; i < n; i++) out.set(sorted[i].data, offsets[i]);
+    if (headOffset >= 0) {
+      dv.setUint32(headOffset + 8, 0, false);
+      const adjustment = (0xB1B0AFBA - checksumOf(out)) >>> 0;
+      dv.setUint32(headOffset + 8, adjustment, false);
+    }
+    return out;
+  }
+
+  /* zlib inflate (RFC 1950), the WOFF 1.0 table compression. Node uses
+   * zlib.inflateSync first: Node also has DecompressionStream, but a damaged
+   * stream there reports its error outside the promise. */
+  async function inflateDefault(bytes) {
+    if (typeof require === 'function') {
+      const zlib = require('zlib');
+      return new Uint8Array(zlib.inflateSync(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)));
+    }
+    if (typeof DecompressionStream === 'function') {
+      const stream = new DecompressionStream('deflate');
+      const writer = stream.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+    }
+    throw new Error('This browser cannot decompress data (no DecompressionStream).');
+  }
+
+  /* UIntBase128 read as WOFF2 defines it: at most 5 bytes, no leading 0x80. */
+  function readBase128(bytes, at) {
+    let value = 0;
+    for (let i = 0; i < 5; i++) {
+      if (at.i >= bytes.length) throw new Error('The font directory is cut short.');
+      const b = bytes[at.i++];
+      if (i === 0 && b === 0x80) throw new Error('Bad number in the font directory.');
+      if (value & 0xFE000000) throw new Error('Bad number in the font directory.');
+      value = value * 128 + (b & 0x7F);
+      if (!(b & 0x80)) return value;
+    }
+    throw new Error('Bad number in the font directory.');
+  }
+
+  async function unpackWOFF(bytes, options) {
+    const opt = options || {};
+    if (bytes.length < 44) throw new Error('This WOFF file is too short.');
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (dv.getUint32(0, false) !== WOFF_SIGNATURE) throw new Error('This file is not a WOFF font.');
+    const flavor = dv.getUint32(4, false);
+    const n = dv.getUint16(12, false);
+    if (n < 1 || n > 256) throw new Error('This WOFF file has no readable table list.');
+    if (44 + 20 * n > bytes.length) throw new Error('This WOFF file is cut short.');
+    const inflate = opt.inflate || inflateDefault;
+    const tables = [];
+    for (let i = 0; i < n; i++) {
+      const o = 44 + 20 * i;
+      const tag = tagAt(bytes, o);
+      const offset = dv.getUint32(o + 4, false);
+      const compLength = dv.getUint32(o + 8, false);
+      const origLength = dv.getUint32(o + 12, false);
+      if (offset + compLength > bytes.length || (compLength < origLength && offset < 44 + 20 * n)) {
+        throw new Error('The WOFF table ' + tag.trim() + ' runs outside the file.');
+      }
+      const block = bytes.subarray(offset, offset + compLength);
+      let data;
+      if (compLength < origLength) {
+        try { data = new Uint8Array(await inflate(block)); }
+        catch (err) { throw new Error('The WOFF table ' + tag.trim() + ' could not be unpacked.'); }
+        if (data.length !== origLength) throw new Error('The WOFF table ' + tag.trim() + ' has the wrong size.');
+      } else {
+        data = block.slice();
+      }
+      tables.push({ tag: tag, data: data });
+    }
+    return assembleSfnt(flavor, tables);
+  }
+
+  async function unpackWOFF2(bytes, options) {
+    const opt = options || {};
+    if (bytes.length < 48) throw new Error('This WOFF2 file is too short.');
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (dv.getUint32(0, false) !== WOFF2_SIGNATURE) throw new Error('This file is not a WOFF2 font.');
+    const flavor = dv.getUint32(4, false);
+    const n = dv.getUint16(12, false);
+    if (n < 1 || n > 256) throw new Error('This WOFF2 file has no readable table list.');
+    const totalCompressed = dv.getUint32(20, false);
+    const at = { i: 48 };
+    const entries = [];
+    for (let k = 0; k < n; k++) {
+      if (at.i >= bytes.length) throw new Error('The WOFF2 table directory is cut short.');
+      const flags = bytes[at.i++];
+      const index = flags & 63;
+      const version = flags >> 6;
+      let tag;
+      if (index === 63) {
+        if (at.i + 4 > bytes.length) throw new Error('The WOFF2 table directory is cut short.');
+        tag = tagAt(bytes, at.i);
+        at.i += 4;
+      } else {
+        tag = KNOWN_TAGS[index];
+      }
+      const origLength = readBase128(bytes, at);
+      const glyfLoca = tag === 'glyf' || tag === 'loca';
+      const transformed = glyfLoca ? version !== 3 : version !== 0;
+      if (transformed) {
+        throw new Error('This WOFF2 file uses the transformed ' + tag.trim() + ' table. FontCraft can import WOFF2 files with plain tables only (a WOFF2 written by FontCraft, or convert the font to .ttf and import that)');
+      }
+      entries.push({ tag: tag, origLength: origLength });
+    }
+    if (at.i + totalCompressed > bytes.length) throw new Error('The WOFF2 compressed data is cut short.');
+    const decode = opt.brotliDecompress || (root && typeof root.FontCraftBrotliDecode === 'function' ? root.FontCraftBrotliDecode : null);
+    if (!decode) throw new Error('WOFF2 import needs the Brotli decoder (js/vendor/brotli-encode.js).');
+    let stream;
+    try {
+      stream = new Uint8Array(decode(bytes.subarray(at.i, at.i + totalCompressed)));
+    } catch (err) {
+      throw new Error('The WOFF2 Brotli data could not be unpacked.');
+    }
+    const tables = [];
+    let pos = 0;
+    for (const e of entries) {
+      if (pos + e.origLength > stream.length) throw new Error('The WOFF2 table ' + e.tag.trim() + ' is cut short.');
+      tables.push({ tag: e.tag, data: stream.subarray(pos, pos + e.origLength) });
+      pos += e.origLength;
+    }
+    return assembleSfnt(flavor, tables);
+  }
+
+  async function toSfnt(input, options) {
+    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    if (bytes.length < 4) throw new Error('The font file is too short.');
+    const sig = tagAt(bytes, 0);
+    if (sig === 'wOFF') return { sfnt: await unpackWOFF(bytes, options), format: 'woff' };
+    if (sig === 'wOF2') return { sfnt: await unpackWOFF2(bytes, options), format: 'woff2' };
+    throw new Error('This file is not a WOFF or WOFF2 font.');
+  }
+
   return {
     buildWOFF: buildWOFF,
     buildWOFF2: buildWOFF2,
     readSfnt: readSfnt,
+    toSfnt: toSfnt,
+    unpackWOFF: unpackWOFF,
+    unpackWOFF2: unpackWOFF2,
     KNOWN_TAGS: KNOWN_TAGS
   };
 });

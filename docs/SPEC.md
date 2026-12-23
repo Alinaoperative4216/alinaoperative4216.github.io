@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.7, Build 7 (start screen and starter sets, Send to Craft Fonts, AGENTS.md), December 23, 2026.
+Status: concept v0.8, Build 8 (GPOS kerning with pair classes, auto-spacing help, .woff/.woff2 import), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -188,6 +188,13 @@ glyphs appended).
   pair list has value fields and ×, and Left / Right / Value / Add pair adds
   a pair. Arrow keys move a focused handle by 10 units (Shift: 1). One drag =
   one undo step; `Ctrl+Z` / `Ctrl+Shift+Z` work inside the dialog.
+  **Auto-spacing** (Build 8): **Tight** / **Normal** / **Loose** set the
+  left and right side bearing of every outlined glyph to 3%, 6% or 10% of the
+  em (30 / 60 / 100 at 1000 upm; the buttons show the value); **Equal sides**
+  sets both side bearings of every outlined glyph to the average of all
+  current side bearings; **Copy advance from the source** (shown with a source
+  font) sets each project glyph's advance back to the source font advance.
+  Each press is one undo step and reports in the readout and status line.
   **Send to Craft Fonts…** (Build 7): route 1 shows the Craft Fonts store
   folder for this system with **Copy store path**, **Download TTF** and
   **Download WOFF2**; route 2 downloads a ZIP package (TTF, WOFF2, `fonts.css`,
@@ -203,7 +210,7 @@ glyphs appended).
 
 ## 5. Tools
 
-Built in Builds 2–6 (marked ✓); the rest come in later builds.
+Built in Builds 2–8 (marked ✓); the rest come in later builds.
 
 1. ✓ **Select / move:** click a point and drag it; Delete removes it.
 2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
@@ -212,7 +219,11 @@ Built in Builds 2–6 (marked ✓); the rest come in later builds.
 3. ✓ **Shape:** rectangle and ellipse, dragged on the canvas.
 4. ✓ **Eraser:** click a point to remove it, or click inside a shape to
    remove the whole contour.
-5. ✓ **Import fonts (Build 3):** `.ttf` and `.otf` (TrueType `glyf` and CFF).
+5. ✓ **Import fonts (Build 3; `.woff`/`.woff2` in Build 8):** `.ttf` and
+   `.otf` (TrueType `glyf` and CFF), plus `.woff` and `.woff2` web fonts
+   (unpacked to plain tables first: zlib for WOFF, the vendored Brotli
+   decoder for WOFF2; a WOFF2 that uses the WOFF2 transforms for `glyf`,
+   `loca`, `hmtx` or another table is refused with a clear note).
    Everything opens in vector mode: TrueType nodes stay exact; CFF cubics
    become quadratic vector nodes within 0.25 font unit. Imported glyphs use
    the same tools as drawn glyphs, layer by layer on the source font.
@@ -267,6 +278,14 @@ Built in Builds 2–6 (marked ✓); the rest come in later builds.
 18. ✓ **Send to Craft Fonts (Build 7):** the Craft Fonts store path for this
     system with a copy button, the font files as downloads, and a ZIP package
     (TTF, WOFF2, `fonts.css`, `README.txt`) for `xoxide101/craft-fonts`.
+19. ✓ **OpenType `GPOS` kerning (Build 8):** an OpenType `kern` feature
+    (PairPos, XAdvance; pair classes via format 2 when smaller, else format
+    1) next to the legacy `kern` table.
+20. ✓ **Auto-spacing help (Build 8):** side-bearing presets (tight, normal,
+    loose), an equal-spacing pass, and "copy advance from the source font".
+21. ✓ **Import `.woff` and `.woff2` (Build 8):** WOFF 1.0 and plain-table
+    WOFF2 open like `.ttf`; transformed WOFF2 files are refused with a
+    message that names the table.
 
 ## 6. Export
 
@@ -280,6 +299,15 @@ Built in Builds 2–6 (marked ✓); the rest come in later builds.
 - **`kern` table (Build 6, built):** version 0, one horizontal format 0
   subtable; pairs sorted by glyph id; pairs with the value 0 and pairs whose
 glyphs are not in the font are skipped. No table when there are no pairs.
+- **`GPOS` table (Build 8, built):** version 1.0; ScriptList with `DFLT`
+  and `latn` (default LangSys), FeatureList with one `kern` feature,
+  LookupList with one lookup type 2 (PairPos), valueFormat1 = XAdvance
+  (0x0004), valueFormat2 = 0. The subtable is class-based **PairPos format
+  2** (left glyphs with the same row of values share a class, right glyphs
+  with the same column share a class; header, value matrix, then coverage and
+  ClassDef format 2 ranges) when it is not larger than format 1 (pairs), and
+  **PairPos format 1** otherwise. The same pairs are written to `kern` and
+  `GPOS`; both are 12-table exports with kerning.
 - **Check:** load the bytes with the browser's `FontFace` API (`face.load()`).
   The status line shows `Font check: pass` or the failure. A font that cannot
   load is not done. TTF, WOFF and WOFF2 all go through this check.
@@ -321,7 +349,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **4** | Desktop chrome: menu bar (File, Edit, View, Tools, Help), ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs | The studio has the usual menu, ribbon, status line and zoom controls; a real glyph zooms and pans on the canvas |
 | **5** | Image and curve tools from VectorCraft: picture guide, Image Trace (6 presets, Threshold, Paths, Corners, Noise, Snap, live preview), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude, Unite), Flip H/V, Rotate 90°. Glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) | A picture traces to glyph outlines; points can be added, converted and deleted; shapes subtract, intersect and exclude; a glyph copies as character, code point, HTML entity or name; the Preview dialog shows the font in Tester, Waterfall and Compare |
 | **6** | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
-| **7** (this build) | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
+| **7** | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
+| **8** (this build) | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
 
 ## 9. Open questions
 
@@ -333,7 +362,12 @@ glyphs are not in the font are skipped. No table when there are no pairs.
    stays open — add it only if a later build needs it.
 3. **WOFF2:** closed in Build 6 — npm `brotli` 1.3.3 (MIT, JavaScript port) is
    vendored as `js/vendor/brotli-encode.js`, about 707 KB in one classic
-   script.
+   script. Build 8 uses the decoder in the same bundle for `.woff2` import.
+   **Open:** reading `.woff2` files that use the WOFF2 transforms (transformed
+   `glyf`/`loca`, `hmtx`), which most other tools write, and writing
+   transformed `glyf`/`loca` for smaller exports. Both wait for a later build;
+   for now FontCraft opens its own plain-table WOFF2 files and asks for `.ttf`
+   otherwise.
 4. **Font library:** should FontCraft also preview and manage existing fonts,
    or only create new ones? Plan: create first.
 5. **Craft apps:** closed in Build 7 — the page cannot write to the store
