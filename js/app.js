@@ -4,6 +4,11 @@
  * mode, the Craft Fonts catalog (fonts used by the other Craft apps), the
  * plugin polygon tools (Remove overlap) and Reverse outline.
  *
+ * Build 4: desktop chrome — menu bar (File, Edit, View, Tools, Help), ribbon
+ * with undo/redo arrows, status line under the ribbon, bottom bar with the
+ * glyph readout and scale (zoom, Fit), zoom and pan on the canvas, shortcuts
+ * and About dialogs.
+ *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
  * edited glyphs back into the source font. Everything stays in this browser.
@@ -16,6 +21,7 @@
   const TTF = window.FontCraftTTF;
   const Vector = window.FontCraftVector;
   const Catalog = window.FontCraftCatalog;
+  const View = window.FontCraftView;
   const $ = function (id) { return document.getElementById(id); };
 
   const PROJECT_KEY = 'fontcraft.project.v1';
@@ -46,10 +52,13 @@
     moreTotal: 0,
     moreShownCount: 0,
     busy: false,
+    zoom: 1, // 1 = fit: the whole glyph box is on screen
     build: null
   };
 
   const view = { scale: 1, originX: 0, baselineY: 0 };
+  let pan = { x: 0, y: 0 }; // in font units; 0, 0 keeps the box centred
+  let spaceDown = false;
   let past = [];
   let future = [];
   let gesture = null;
@@ -181,7 +190,9 @@
   }
 
   function setStatus(text) {
-    $('status-left').textContent = text;
+    const line = $('status-left');
+    line.textContent = text;
+    line.title = text;
   }
 
   function flash(text, ms) {
@@ -191,6 +202,239 @@
       statusTimer = 0;
       setStatus(toolHint());
     }, ms || 3500);
+  }
+
+  // ---- zoom and pan (bottom bar: scale and Fit) ----
+
+  function zoomBy(direction) {
+    setZoom(View.zoomStep(state.zoom, direction));
+  }
+
+  /* Change the zoom. With `around` (canvas pixels) the font unit under that
+   * point stays under it (Ctrl+wheel). Zoom 1 is the fit view. */
+  function setZoom(next, around) {
+    const zoom = View.clampZoom(next);
+    const canvas = $('glyph-canvas');
+    if (around && zoom !== state.zoom && view.scale > 0) {
+      const nextScale = view.scale * (zoom / state.zoom);
+      pan = View.panForZoom(pan, around.x, around.y, canvas.clientWidth, canvas.clientHeight, view.scale, nextScale);
+    } else if (zoom === 1) {
+      pan = { x: 0, y: 0 };
+    }
+    state.zoom = zoom;
+    drawGlyphCanvas();
+    scheduleSave();
+  }
+
+  function fitView() {
+    state.zoom = 1;
+    pan = { x: 0, y: 0 };
+    drawGlyphCanvas();
+    scheduleSave();
+  }
+
+  function updateZoomUI() {
+    const pct = $('zoom-pct');
+    if (!pct) return;
+    pct.textContent = View.percent(state.zoom);
+    $('zoom-out').disabled = state.zoom <= View.MIN_ZOOM;
+    $('zoom-in').disabled = state.zoom >= View.MAX_ZOOM;
+    const panned = Math.abs(pan.x) > 0.5 || Math.abs(pan.y) > 0.5;
+    $('zoom-fit').classList.toggle('active', state.zoom === 1 && !panned);
+  }
+
+  function applyCursor() {
+    const canvas = $('glyph-canvas');
+    if (!canvas) return;
+    if (spaceDown) { canvas.style.cursor = 'grab'; return; }
+    canvas.style.cursor = state.tool === 'select' ? 'default' : state.tool === 'erase' ? 'cell' : 'crosshair';
+  }
+
+  /* Keep the menu, ribbon and bottom bar in step with the state. */
+  function syncChrome() {
+    updateZoomUI();
+    document.querySelectorAll('#menubar [data-need]').forEach(function (btn) {
+      const need = btn.dataset.need;
+      btn.disabled = need === 'undo' ? !past.length
+        : need === 'redo' ? !future.length
+        : need === 'selection' ? !state.selected
+        : false;
+    });
+    const exportItem = document.querySelector('#menubar [data-cmd="export-ttf"]');
+    if (exportItem) exportItem.disabled = state.busy;
+  }
+
+  // ---- menu bar, commands and dialogs ----
+
+  const MENUS = [
+    {
+      label: 'File',
+      items: [
+        { label: 'New font', cmd: 'new', hint: 'Start a new blank font' },
+        { label: 'Open…', keys: 'Ctrl+O', cmd: 'open', hint: 'Open a .fontcraft.json project or a TTF/OTF font file' },
+        { label: 'Save', keys: 'Ctrl+S', cmd: 'save', hint: 'Save the project as a .fontcraft.json file' },
+        { sep: true },
+        { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf or .otf font for editing in vector mode' },
+        { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
+        { sep: true },
+        { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
+        { label: 'Export WOFF2', cmd: 'export-woff2', disabled: true, hint: 'WOFF2 export comes in a later build' }
+      ]
+    },
+    {
+      label: 'Edit',
+      items: [
+        { label: 'Undo', keys: 'Ctrl+Z', cmd: 'undo', need: 'undo' },
+        { label: 'Redo', keys: 'Ctrl+Shift+Z', cmd: 'redo', need: 'redo' },
+        { sep: true },
+        { label: 'Add character…', cmd: 'add-char' },
+        { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
+        { sep: true },
+        { label: 'Reverse outline', cmd: 'reverse', hint: 'Reverse the picked outline, or the only outline' },
+        { label: 'Remove overlap', cmd: 'merge', hint: 'Remove overlaps with the polygon clipper (curves stay vector)' }
+      ]
+    },
+    {
+      label: 'View',
+      items: [
+        { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
+        { label: 'Zoom out', keys: 'Ctrl+−', cmd: 'zoom-out' },
+        { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
+        { sep: true },
+        { label: 'Characters tab', cmd: 'tab-characters' },
+        { label: 'Craft Fonts tab', cmd: 'tab-craft' },
+        { label: 'Find a character', keys: '/', cmd: 'focus-search' }
+      ]
+    },
+    {
+      label: 'Tools',
+      items: [
+        { label: 'Select', keys: 'V', cmd: 'tool-select' },
+        { label: 'Pen', keys: 'P', cmd: 'tool-pen' },
+        { label: 'Rectangle', keys: 'U', cmd: 'shape-rect' },
+        { label: 'Ellipse', cmd: 'shape-ellipse' },
+        { label: 'Erase', keys: 'E', cmd: 'tool-erase' }
+      ]
+    },
+    {
+      label: 'Help',
+      right: true,
+      items: [
+        { label: 'Keyboard shortcuts', keys: '?', cmd: 'shortcuts' },
+        { label: 'About FontCraft', cmd: 'about' }
+      ]
+    }
+  ];
+
+  function closeMenus(except) {
+    document.querySelectorAll('#menubar details.mb-menu[open]').forEach(function (details) {
+      if (details !== except) details.open = false;
+    });
+  }
+
+  function buildMenubar() {
+    const host = $('menubar');
+    if (!host) return;
+    host.textContent = '';
+    MENUS.forEach(function (menu) {
+      const details = document.createElement('details');
+      details.className = 'mb-menu';
+      if (menu.right) details.classList.add('mb-right');
+      const trigger = document.createElement('summary');
+      trigger.className = 'mb-trigger';
+      trigger.textContent = menu.label;
+      details.appendChild(trigger);
+      const drop = document.createElement('div');
+      drop.className = 'mb-dropdown';
+      drop.setAttribute('role', 'menu');
+      drop.setAttribute('aria-label', menu.label);
+      menu.items.forEach(function (item) {
+        if (item.sep) {
+          const sep = document.createElement('div');
+          sep.className = 'mb-sep';
+          sep.setAttribute('role', 'separator');
+          drop.appendChild(sep);
+          return;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mb-item';
+        btn.setAttribute('role', 'menuitem');
+        btn.dataset.cmd = item.cmd;
+        if (item.need) btn.dataset.need = item.need;
+        if (item.disabled) btn.disabled = true;
+        if (item.hint) btn.title = item.hint;
+        const lbl = document.createElement('span');
+        lbl.className = 'mb-item-lbl';
+        lbl.textContent = item.label;
+        btn.appendChild(lbl);
+        if (item.keys) {
+          const sc = document.createElement('span');
+          sc.className = 'mb-item-sc';
+          sc.textContent = item.keys;
+          btn.appendChild(sc);
+        }
+        btn.addEventListener('click', function () {
+          closeMenus();
+          runCommand(item.cmd);
+        });
+        drop.appendChild(btn);
+      });
+      details.appendChild(drop);
+      // Desktop feel: hovering another menu while one is open switches to it.
+      details.addEventListener('mouseenter', function () {
+        const open = host.querySelector('details.mb-menu[open]');
+        if (open && open !== details) {
+          open.open = false;
+          details.open = true;
+        }
+      });
+      details.addEventListener('toggle', function () {
+        if (details.open) closeMenus(details);
+      });
+      host.appendChild(details);
+    });
+  }
+
+  function openDialog(id) {
+    const dlg = $(id);
+    if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+  }
+
+  function runCommand(cmd) {
+    switch (cmd) {
+      case 'new': newFont(); break;
+      case 'open': $('open-file').click(); break;
+      case 'save': saveFile(); break;
+      case 'import-font': $('font-file').click(); break;
+      case 'craft-fonts': setTab('craft'); break;
+      case 'export-ttf': exportTTF(); break;
+      case 'export-woff2': flash('WOFF2 export comes in a later build.'); break;
+      case 'undo': undo(); break;
+      case 'redo': redo(); break;
+      case 'add-char': addCharacter(); break;
+      case 'delete-point': deleteSelectedNode(); break;
+      case 'reverse': reverseOutline(); break;
+      case 'merge': mergeOutlines(); break;
+      case 'zoom-in': zoomBy(1); break;
+      case 'zoom-out': zoomBy(-1); break;
+      case 'fit': fitView(); break;
+      case 'tab-characters': setTab('characters'); break;
+      case 'tab-craft': setTab('craft'); break;
+      case 'focus-search':
+        setTab('characters');
+        $('glyph-search').focus();
+        $('glyph-search').select();
+        break;
+      case 'tool-select': setTool('select'); break;
+      case 'tool-pen': setTool('pen'); break;
+      case 'tool-erase': setTool('erase'); break;
+      case 'shape-rect': setShape('rect'); setTool('shape'); break;
+      case 'shape-ellipse': setShape('ellipse'); setTool('shape'); break;
+      case 'shortcuts': openDialog('shortcuts-dialog'); break;
+      case 'about': openDialog('about-dialog'); break;
+      default: break;
+    }
   }
 
   // ---- history ----
@@ -351,7 +595,7 @@
     saveTimer = 0;
     try {
       localStorage.setItem(PROJECT_KEY, Model.serializeFont(state.font));
-      localStorage.setItem(UI_KEY, JSON.stringify({ picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab }));
+      localStorage.setItem(UI_KEY, JSON.stringify({ picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab, zoom: state.zoom }));
     } catch (err) {
       /* storage is off: the app still works in memory */
     }
@@ -370,6 +614,7 @@
         if (TOOLS.indexOf(ui.tool) >= 0) state.tool = ui.tool;
         if (SHAPES.indexOf(ui.shape) >= 0) state.shape = ui.shape;
         if (TABS.indexOf(ui.tab) >= 0) state.tab = ui.tab;
+        if (Number.isFinite(ui.zoom)) state.zoom = View.clampZoom(ui.zoom);
       }
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
@@ -413,6 +658,8 @@
     state.srcCps = null;
     state.working = {};
     state.picked = 65;
+    state.zoom = 1;
+    pan = { x: 0, y: 0 };
     state.filter = '';
     state.moreShown = MORE_STEP;
     $('glyph-search').value = '';
@@ -450,6 +697,8 @@
       state.srcCps = null;
       state.working = {};
       state.font = font;
+      state.zoom = 1;
+      pan = { x: 0, y: 0 };
       past = [];
       future = [];
       clearEditState();
@@ -504,6 +753,8 @@
       kerning: [],
       source: { key: sfnt.key, file: fileName, format: sfnt.outline, glyphs: sfnt.glyphCount }
     });
+    state.zoom = 1;
+    pan = { x: 0, y: 0 };
     past = [];
     future = [];
     state.filter = '';
@@ -802,6 +1053,7 @@
     leavePen();
     state.selected = null;
     state.picked = cp;
+    pan = { x: 0, y: 0 };
     refresh();
     scheduleSave();
   }
@@ -997,18 +1249,18 @@
     const ch = String.fromCodePoint(state.picked);
 
     const pad = 22;
-    const unitsW = VIEW.xMax - VIEW.xMin;
-    const unitsH = VIEW.yMax - VIEW.yMin;
-    const scale = Math.min((cssW - pad * 2) / unitsW, (cssH - pad * 2) / unitsH);
-    const boxW = unitsW * scale;
-    const boxH = unitsH * scale;
-    const left = (cssW - boxW) / 2;
-    const top = (cssH - boxH) / 2;
-    const originX = left + (0 - VIEW.xMin) * scale;
-    const baselineY = top + (VIEW.yMax - 0) * scale;
+    const lay = View.layout(VIEW, cssW, cssH, state.zoom, pan, pad);
+    const scale = lay.scale;
+    const boxW = lay.width;
+    const boxH = lay.height;
+    const left = lay.left;
+    const top = lay.top;
+    const originX = lay.originX;
+    const baselineY = lay.baselineY;
     view.scale = scale;
     view.originX = originX;
     view.baselineY = baselineY;
+    syncChrome();
     const X = function (u) { return originX + u * scale; };
     const Y = function (v) { return baselineY - v * scale; };
     const map = function (u, v) { return { x: X(u), y: Y(v) }; };
@@ -1271,10 +1523,18 @@
   }
 
   function onPointerDown(e) {
+    const canvas = $('glyph-canvas');
+    // Pan: hold Space and drag, or drag with the middle button.
+    if (e.button === 1 || (e.button === 0 && spaceDown)) {
+      e.preventDefault();
+      gesture = { kind: 'pan', startPx: e.clientX, startPy: e.clientY, pan: { x: pan.x, y: pan.y } };
+      capturePointer(canvas, e);
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     if (e.button !== 0) return;
     const glyph = editableGlyph();
     if (!glyph) return;
-    const canvas = $('glyph-canvas');
     const pt = eventPoint(e);
 
     if (state.tool === 'select') {
@@ -1377,6 +1637,11 @@
   }
 
   function onPointerMove(e) {
+    if (gesture && gesture.kind === 'pan') {
+      pan = View.panBy(gesture.pan, e.clientX - gesture.startPx, e.clientY - gesture.startPy, view.scale);
+      requestDraw();
+      return;
+    }
     const glyph = currentGlyph();
     if (!glyph) return;
     const pt = eventPoint(e);
@@ -1422,6 +1687,11 @@
     gesture = null;
     const canvas = $('glyph-canvas');
     try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* no capture */ }
+    if (g.kind === 'pan') {
+      applyCursor();
+      drawGlyphCanvas();
+      return;
+    }
     const glyph = currentGlyph();
     if (!glyph) { drawGlyphCanvas(); return; }
 
@@ -1584,10 +1854,12 @@
     $('insp-x').textContent = String(font.xHeight);
     $('insp-desc').textContent = String(font.descender);
     $('project-name').textContent = font.family;
+    $('status-mid').textContent = (font.family || 'Untitled font') + ' · ' + font.style + ' · ' + font.unitsPerEm + ' upm';
     updateSourceBlock();
     updateGlyphRows();
   }
 
+  /* Bottom-left readout: the picked glyph. */
   function updateCap() {
     const glyph = currentGlyph();
     const ch = String.fromCodePoint(state.picked);
@@ -1597,10 +1869,17 @@
     if (glyph) {
       parts.push(glyph.name);
       parts.push('advance ' + glyph.advance);
+      if (glyph.contours.length) {
+        const points = glyph.contours.reduce(function (n, c) { return n + c.length; }, 0);
+        parts.push(glyph.contours.length + (glyph.contours.length === 1 ? ' shape' : ' shapes'));
+        parts.push(points + (points === 1 ? ' point' : ' points'));
+      }
     } else {
       parts.push('not in the font');
     }
-    $('cap').textContent = parts.join(' · ');
+    const line = $('status-glyph');
+    line.textContent = parts.join(' · ');
+    line.title = line.textContent;
   }
 
   function updateRibbon() {
@@ -1610,7 +1889,7 @@
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     $('shape-kind').value = state.shape;
-    $('glyph-canvas').style.cursor = state.tool === 'select' ? 'default' : state.tool === 'erase' ? 'cell' : 'crosshair';
+    applyCursor();
     if (!statusTimer) setStatus(toolHint());
   }
 
@@ -1635,9 +1914,12 @@
       const build = await res.json();
       if (!build || build.app !== 'fontcraft') return;
       state.build = build;
+      const label = build.build || build.revision || '?';
       $('build-name').textContent = 'v' + (build.version || 1);
       $('build-rev').textContent = build.revision ? ' · ' + build.revision : '';
-      $('status-build').textContent = 'Build ' + (build.revision || '?');
+      $('status-build').textContent = 'Build ' + label;
+      const about = $('about-build');
+      if (about) about.textContent = 'FontCraft v' + (build.version || 1) + ' · Build ' + label;
     } catch (err) {
       /* file:// has no fetch; the page keeps its default mark */
     }
@@ -1647,19 +1929,20 @@
 
   $('undo-btn').addEventListener('click', undo);
   $('redo-btn').addEventListener('click', redo);
-  $('save-btn').addEventListener('click', saveFile);
-  $('open-btn').addEventListener('click', function () { $('open-file').click(); });
   $('open-file').addEventListener('change', function () {
     const input = $('open-file');
     const file = input.files && input.files[0];
     input.value = '';
     if (file) openAnyFile(file);
   });
-  $('new-btn').addEventListener('click', newFont);
   $('add-char-btn').addEventListener('click', addCharacter);
   $('import-font-btn').addEventListener('click', function () { $('font-file').click(); });
   $('font-file').addEventListener('change', function () { importFontFile($('font-file')); });
   $('export-ttf-btn').addEventListener('click', exportTTF);
+  $('zoom-out').addEventListener('click', function () { zoomBy(-1); });
+  $('zoom-in').addEventListener('click', function () { zoomBy(1); });
+  $('zoom-pct').addEventListener('click', fitView);
+  $('zoom-fit').addEventListener('click', fitView);
   $('reverse-btn').addEventListener('click', reverseOutline);
   $('merge-btn').addEventListener('click', mergeOutlines);
   $('craft-tab-btn').addEventListener('click', function () { setTab('craft'); });
@@ -1695,6 +1978,24 @@
       hover = null;
       requestDraw();
     }
+  });
+  // Wheel: Ctrl+wheel zooms at the pointer; wheel and Shift+wheel pan.
+  canvas.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const at = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      setZoom(View.zoomWheel(state.zoom, e.deltaY < 0), at);
+      return;
+    }
+    e.preventDefault();
+    if (e.shiftKey) pan = View.panBy(pan, -e.deltaY, 0, view.scale);
+    else pan = View.panBy(pan, -e.deltaX, -e.deltaY, view.scale);
+    requestDraw();
+  }, { passive: false });
+  // Click outside the menu bar closes any open menu.
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && !e.target.closest('#menubar')) closeMenus();
   });
 
   $('insp-advance').addEventListener('focus', function () { editBefore = Model.serializeFont(state.font); });
@@ -1753,6 +2054,8 @@
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
     const mod = e.ctrlKey || e.metaKey;
     const key = (e.key || '').toLowerCase();
+    const dialogOpen = !!document.querySelector('dialog[open]');
+    if (e.key === 'Escape') closeMenus();
     if (mod && key === 'z' && !typing) {
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
@@ -1768,7 +2071,43 @@
       saveFile();
       return;
     }
-    if (typing || mod || e.altKey) return;
+    if (mod && key === 'o') {
+      e.preventDefault();
+      $('open-file').click();
+      return;
+    }
+    if (mod && (key === '=' || key === '+')) {
+      e.preventDefault();
+      zoomBy(1);
+      return;
+    }
+    if (mod && (key === '-' || key === '_')) {
+      e.preventDefault();
+      zoomBy(-1);
+      return;
+    }
+    if (mod && key === '0') {
+      e.preventDefault();
+      fitView();
+      return;
+    }
+    if (e.key === ' ' && !typing && !mod && !e.altKey && !dialogOpen && tag !== 'button') {
+      e.preventDefault();
+      if (!spaceDown) { spaceDown = true; applyCursor(); }
+      return;
+    }
+    if (typing || mod || e.altKey || dialogOpen) return;
+    if (e.key === '?') {
+      e.preventDefault();
+      openDialog('shortcuts-dialog');
+      return;
+    }
+    if (key === '/') {
+      e.preventDefault();
+      runCommand('focus-search');
+      return;
+    }
+    if (key === 'f') { fitView(); return; }
     if (key === 'v') setTool('select');
     else if (key === 'p') setTool('pen');
     else if (key === 'u') setTool('shape');
@@ -1781,6 +2120,17 @@
       e.preventDefault();
       deleteSelectedNode();
     }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    if (e.key === ' ') {
+      spaceDown = false;
+      applyCursor();
+    }
+  });
+  window.addEventListener('blur', function () {
+    spaceDown = false;
+    applyCursor();
   });
 
   let raf = 0;
@@ -1801,6 +2151,7 @@
 
   // ---- start ----
 
+  buildMenubar();
   loadSaved();
   setTab(state.tab);
   renderCraftPanel();

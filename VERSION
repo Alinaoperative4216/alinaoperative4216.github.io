@@ -1,3 +1,13 @@
+Build 4 (revision 5): desktop chrome — menu bar (File, Edit, View, Tools, Help), ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs.
+
+- Menu bar (`#menubar`, built in `js/app.js`): File (New font, Open…, Save, Import font…, Craft Fonts, Export TTF, Export WOFF2), Edit (Undo, Redo, Add character…, Delete picked point, Reverse outline, Remove overlap), View (Zoom in, Zoom out, Fit glyph, Characters tab, Craft Fonts tab, Find a character), Tools (Select, Pen, Rectangle, Ellipse, Erase), Help (Keyboard shortcuts, About FontCraft). Hover switches an open menu; Esc or a click outside closes it; items that need history or a picked point are off until they can run.
+- Ribbon starts with a History group: undo and redo arrow buttons. New, Open and Save now live in the File menu.
+- Status line under the ribbon (`role="status"`): tool hint and short messages (imports, export result, errors).
+- Bottom bar: picked glyph readout (character, code point, name, advance, shapes, points), font summary (family, style, units per em), scale controls (−, percent readout, +, Fit) and the build label. `build.json` now carries `"build": 4` next to `"revision": 5`, so the label reads `Build 4`.
+- Canvas zoom and pan (`js/view.js`, 7 tests): zoom 25%–800% in 25% steps from the bottom bar, the View menu or `Ctrl+=` / `Ctrl+−`; `F` / `Ctrl+0`, the percent readout or Fit returns to 100% and re-centres; `Ctrl+wheel` zooms at the pointer; wheel and `Shift+wheel` pan; `Space`+drag or middle drag pans. Zoom is saved in `fontcraft.ui.v1`; pan resets on a new character.
+- Dialogs: Keyboard shortcuts (`?`) and About FontCraft (version and build).
+- Tests: 51 (`model` 22, `sfnt` 6, `ttf` 10, `vector` 6, `view` 7).
+
 Build 3 (revision 4): TTF export, TTF/OTF import with source-backed vector editing, the Craft Fonts catalog, designer and licence, Reverse outline, and Remove overlap with the plugin polygon clipper.
 
 - TTF export: `js/ttf.js` writes the ten tables (`OS/2 cmap glyf head hhea hmtx loca maxp name post`), checksums, `cmap` format 4 and/or format 12, and `name` IDs 9 and 13. The TTF button downloads `<family>.ttf`, checks the bytes with `FontFace` and shows the size, table count, glyph counts and `Font check: pass`.

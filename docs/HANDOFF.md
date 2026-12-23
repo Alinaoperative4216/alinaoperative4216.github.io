@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 3).
+Last update: December 23, 2026 (Build 4).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -21,15 +21,32 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 3)
+## State of the work (Build 4)
 
-- `build.json`: app `fontcraft`, version 1, revision 4.
-- Tests: 44, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
-  `ttf` 10, `vector` 6.
+- `build.json`: app `fontcraft`, version 1, revision 5, build 4. The bottom
+  bar reads `Build <build>` (4); the badge reads `v1 · 5`.
+- Tests: 51, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+  `ttf` 10, `vector` 6, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules). Only the first download of a Craft Fonts entry
   needs a network link.
+- Build 4 browser check (Cloud browser on a local server, 1280×800 and
+  600×900):
+  - Menu bar shows File, Edit, View, Tools, Help; dropdowns paint above the
+    ribbon, hover switches menus, Esc and a click outside close them, and
+    Undo/Redo/WOFF2 items are off when they cannot run.
+  - Drew an ellipse on `C`; the ribbon undo and redo arrows worked and the
+    bottom glyph readout updated (`1 shape · 8 points`).
+  - Zoom in ×2 → 150%, Ctrl+wheel → 188%, Fit → 100%, Ctrl+= → 125%, `F` →
+    100%, zoom-out to the 25% limit disabled the button; zoom-in steps
+    100 → 125 → 150 → 175%.
+  - Space+drag panned at 150% (cursor grab, grabbing, default); the canvas
+    pixels changed and `F` returned the exact fit image. Clicking the
+    percent readout re-centred. Wheel, Shift+wheel and middle drag use the
+    same pan path.
+  - Help › Keyboard shortcuts opened a 15-row list (also `?`), Esc closed it;
+    Help › About FontCraft showed `FontCraft v1 · Build 4`. No page errors.
 - Build 3 browser check (Cloud browser on a local server):
   - BIZ UDPGothic Regular (`.ttf`, 13,932 glyphs, 2048 upm) imported through
     **Import font…**; a curve node dragged on the canvas; **Export TTF** gave
@@ -48,7 +65,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 3)
+## What the app is (Build 4)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -65,8 +82,21 @@ Built so far:
    2048 nodes per contour, advance and coordinate 16384, units per em
    16–16384.
 2. **Studio** (`index.html`, `css/fontcraft.css`, `js/app.js`) in the
-   PressCraft look: top bar, ribbon, left library, canvas desk, inspector,
-   status bar.
+   PressCraft look: top bar, menu bar, ribbon, status line, left library,
+   canvas desk, inspector, bottom status bar.
+   - **Desktop chrome (Build 4):** menu bar File / Edit / View / Tools / Help
+     built from `MENUS` in `js/app.js`; ribbon starts with History (undo and
+     redo arrow buttons); status line under the ribbon (`#status-left`,
+     `role="status"`, shows hints and flashes); bottom bar with `#status-glyph`,
+     `#status-mid` (family · style · units per em), the scale group
+     (`#zoom-out`, `#zoom-pct`, `#zoom-in`, `#zoom-fit`) and `#status-build`;
+     `<dialog>` boxes for Keyboard shortcuts and About FontCraft.
+   - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
+     box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
+     units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
+     percent readout or Fit button; `Ctrl+wheel` zooms at the pointer; wheel
+     and `Shift+wheel` pan; `Space`+drag or middle drag pan. Zoom is saved in
+     `fontcraft.ui.v1`; pan resets on a new character.
 3. **Drawing tools (Build 2):** Select (`V`), Pen (`P`, drag pulls a curve
    handle, click the first point or Enter closes, Esc drops the shape), Shape
    (`U`, rectangle or ellipse), Erase (`E`). Undo/redo (120 steps, `Ctrl+Z` /
@@ -111,7 +141,8 @@ start screen.
     js/vector.js            curve flattening and Remove overlap
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
-    js/app.js               the studio: tools, canvas, history, storage, inspector, import/export
+    js/view.js              zoom and pan math (font box layout on the canvas)
+    js/app.js               the studio: tools, canvas, menus, history, storage, inspector, import/export
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
@@ -119,6 +150,7 @@ start screen.
     test/sfnt.test.js       6 tests for js/sfnt.js
     test/ttf.test.js        10 tests for js/ttf.js
     test/vector.test.js     6 tests for js/vector.js
+    test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     docs/SPEC.md            product spec and the short plan
     docs/TTF-PLAN.md        TrueType export and import notes, as built
     docs/HANDOFF.md         this file
@@ -135,7 +167,7 @@ offline and still has tests.
 
 - `fontcraft.project.v1` — the open project, `serializeFont` text (autosave).
   For an imported font: the overlay glyphs only, plus the `source` link.
-- `fontcraft.ui.v1` — `{ picked, tool, shape, tab }`.
+- `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom }`.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -153,8 +185,8 @@ offline and still has tests.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/craft-fonts.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 44 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/craft-fonts.js js/view.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 51 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -165,7 +197,8 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (currently `?v=3`).
+   `?v=` mark in `index.html` (CSS, `view.js` and `app.js` are `?v=4`; the
+   other modules are `?v=3`).
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -187,6 +220,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 2 | `b90577f` | Drawing tools (select, pen with curve handles, rectangle/ellipse, eraser), undo/redo, autosave, Save/Open `.fontcraft.json`, + Character, outline and side-bearing readout, shape helpers in the model |
 | docs | `b6d1d63` | ABDCraft base confirmed as `storytold/fontcraft` (revision 3): SPEC §2 shared parts, TTF plan designer/licence records |
 | 3 | `c93c445` | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
+| 4 | (filled after commit) | Desktop chrome: menu bar (File, Edit, View, Tools, Help); ribbon undo/redo arrows; status line under the ribbon; bottom bar with glyph readout and scale (zoom, Fit); canvas zoom and pan (`js/view.js`); Keyboard shortcuts and About dialogs; `build.json` gains `build` 4 |
 
 ## Docs index
 
@@ -198,12 +232,12 @@ root git is a different repo: never stage or commit FontCraft there.
 
 ## Next steps
 
-1. **Build 4:** `.woff` (zlib via `CompressionStream('deflate')`) and
+1. **Build 5:** `.woff` (zlib via `CompressionStream('deflate')`) and
    `.woff2` (choose a Brotli encoder); spacing and kerning tools (`kern` or
    `GPOS` in the export); name the Craft Fonts store in the export text.
-2. **Build 5:** preview specimen, send a finished font to `craft-fonts`
+2. **Build 6:** preview specimen, send a finished font to `craft-fonts`
    (zip download the user uploads, or a commit), start screen and starter
-   sets, shortcuts, `AGENTS.md`.
+   sets, `AGENTS.md`.
 3. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`/`.woff`; a
    cache-size readout for the `sources` store; moving `craft-fonts` to a newer
    commit (edit `js/craft-fonts.js` and the catalog test).
@@ -211,7 +245,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (44 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (51 tests).
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.
 5. Keep the page working by double-click (`file://`): classic scripts, no

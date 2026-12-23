@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.3, Build 3 (TTF export, TTF/OTF import, Craft Fonts), December 23, 2026.
+Status: concept v0.4, Build 4 (desktop chrome: menu bar, status line, scale and Fit, zoom and pan), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -103,10 +103,19 @@ glyphs appended).
 
 ## 4. The studio
 
-- **Top bar:** logo, project name, undo/redo, New, Open (project or font
-  file), Save, Offline pill, build badge.
-- **Ribbon:** Characters (add, import picture), Font (import font, Craft
-  Fonts), Draw (select, pen, shape, eraser), Export (TTF, WOFF2).
+- **Top bar:** logo, project name, Offline pill, build badge.
+- **Menu bar:** File (New font, Open…, Save, Import font…, Craft Fonts,
+  Export TTF, Export WOFF2), Edit (Undo, Redo, Add character…, Delete picked
+  point, Reverse outline, Remove overlap), View (Zoom in, Zoom out, Fit
+  glyph, Characters tab, Craft Fonts tab, Find a character), Tools (Select,
+  Pen, Rectangle, Ellipse, Erase), Help (Keyboard shortcuts, About
+  FontCraft). Hover switches an open menu; Esc or a click outside closes
+  it. Items that need history or a picked point are off until they can run.
+- **Ribbon:** History (undo and redo arrow buttons), Characters (add,
+  import picture), Font (import font, Craft Fonts), Draw (select, pen,
+  shape, eraser), Export (TTF, WOFF2).
+- **Status line (under the ribbon):** the tool hint and short messages:
+  imports, export result, errors.
 - **Left panel — Characters tab:** rows for A–Z, a–z, 0–9 and punctuation,
   then **More in this font** (with Show more) for large fonts. A search box
   finds a character, a code point or a glyph name. A glyph without a real
@@ -117,11 +126,17 @@ glyphs appended).
 - **Desk — glyph canvas:** paper cell with guides for ascender, cap height,
   x-height, baseline and descender; the start line at 0; the advance width
   line; a faint cue of the picked character. The box follows the font's units
-  per em and metrics. Drawn shapes, metric lines, zoom and pan come later.
+  per em and metrics. Zoom (25%–800%, 25% steps) and pan (Space+drag, middle
+  drag, wheel, Shift+wheel, Ctrl+wheel at the pointer) keep every node vector
+  and hit-testable; Fit (F, Ctrl+0) returns to 100% with the box centred.
 - **Right panel — Inspector:** the picked glyph (character, codepoint, name,
   advance, outline count, side bearings), **Reverse outline** and **Remove
   overlap**; the font (family, style, designer, licence, units per em,
   ascender, cap height, x-height, descender); a **Source font** block.
+- **Bottom bar:** the picked glyph readout (character, code point, name,
+  advance, shapes, points), the font summary (family, style, units per em),
+  the scale controls (−, percent readout, +, Fit) and the build label.
+- **Dialogs:** Keyboard shortcuts (?), About FontCraft (version and build).
 - **Start screen:** blank font, or start from a starter set (later).
 - **Preview:** type sample words in the font being drawn, at several sizes,
   on light and dark paper (later).
@@ -155,6 +170,13 @@ Built in Build 2 or Build 3 (marked ✓); the rest come in later builds.
     pairs.
 11. ✓ **Undo / redo:** one step per action (120 steps). Export never touches
     the project.
+12. ✓ **Zoom and pan (Build 4):** 25%–800% in 25% steps from the bottom bar,
+    the View menu or `Ctrl+=` / `Ctrl+−`; `F` / `Ctrl+0`, the percent readout
+    or Fit returns to 100%; `Ctrl+wheel` zooms at the pointer; wheel and
+    `Shift+wheel` pan; `Space`+drag or middle drag pans. Zoom is saved with
+    the UI marks; pan resets on a new character.
+13. ✓ **Keyboard shortcuts (Build 4):** Help › Keyboard shortcuts (`?`) lists
+    every key.
 
 ## 6. Export
 
@@ -190,9 +212,10 @@ Built in Build 2 or Build 3 (marked ✓); the rest come in later builds.
 | --- | --- | --- |
 | **1** | Repo, docs, plan, font model, studio shell | Live site shows Build 1; 15 tests pass |
 | **2** | Canvas drawing: pen, nodes, shapes, eraser; pick/move; undo/redo; autosave; Save/Open `.fontcraft.json` | A glyph outline can be drawn, saved and reopened |
-| **3** (this build) | `.ttf` export with `FontFace` check; TTF/OTF import with source-backed vector editing; Craft Fonts catalog (7 files of `craft-fonts`); designer and licence; Reverse outline; Remove overlap with the plugin clipper | A real font imports, edits on the canvas and exports to a `.ttf` that passes the browser's `FontFace` load |
-| 4 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
-| 5 | Preview specimen; send to `craft-fonts`; start screen and starter sets; shortcuts; `AGENTS.md` | A new user can make a first font without help |
+| **3** | `.ttf` export with `FontFace` check; TTF/OTF import with source-backed vector editing; Craft Fonts catalog (7 files of `craft-fonts`); designer and licence; Reverse outline; Remove overlap with the plugin clipper | A real font imports, edits on the canvas and exports to a `.ttf` that passes the browser's `FontFace` load |
+| **4** (this build) | Desktop chrome: menu bar (File, Edit, View, Tools, Help), ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs | The studio has the usual menu, ribbon, status line and zoom controls; a real glyph zooms and pans on the canvas |
+| 5 | `.woff` and `.woff2` export; spacing and kerning tools | PressCraft can use a FontCraft font from `craft-fonts` |
+| 6 | Preview specimen; send to `craft-fonts`; start screen and starter sets; `AGENTS.md` | A new user can make a first font without help |
 
 ## 9. Open questions
 

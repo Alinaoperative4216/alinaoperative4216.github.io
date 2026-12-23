@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=3">
+<link rel="stylesheet" href="css/fontcraft.css?v=4">
 </head>
 <body>
 <div class="app" id="app">
@@ -21,17 +21,19 @@
     </div>
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
-      <button class="btn" type="button" id="undo-btn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
-      <button class="btn" type="button" id="redo-btn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
-      <button class="btn" type="button" id="new-btn" title="Start a new blank font">New</button>
-      <button class="btn" type="button" id="open-btn" title="Open a .fontcraft.json project or a TTF/OTF font file">Open…</button>
-      <button class="btn" type="button" id="save-btn" title="Save the project as a .fontcraft.json file (Ctrl+S)">Save</button>
       <span class="pill" title="The project stays in this browser">Offline</span>
       <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"></span></span>
     </div>
   </header>
 
+  <nav class="menubar" id="menubar" aria-label="Menu"></nav>
+
   <nav class="ribbon" aria-label="Tools">
+    <div class="ribbon-group">
+      <span class="ribbon-label">History</span>
+      <button class="btn icon" type="button" id="undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7.6 4.4 3.6 8.4l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.9 8.4h7.2a4.3 4.3 0 0 1 4.3 4.3v1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      <button class="btn icon" type="button" id="redo-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="m12.4 4.4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.1 8.4H8.9a4.3 4.3 0 0 0-4.3 4.3v1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+    </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Characters</span>
       <button class="btn" type="button" id="add-char-btn" title="Add a character to the font">+ Character</button>
@@ -60,6 +62,11 @@
     </div>
   </nav>
 
+  <div class="infoline" role="status" aria-live="polite">
+    <span class="info-dot" aria-hidden="true"></span>
+    <span id="status-left">Select: click a point and drag to move it. Delete removes the picked point.</span>
+  </div>
+
   <main class="work">
     <aside class="side left" id="left" aria-label="Characters and fonts">
       <div class="tabs" role="tablist" aria-label="Library">
@@ -78,7 +85,6 @@
         <div class="sheet-frame" id="frame">
           <canvas id="glyph-canvas" aria-label="Glyph canvas with metric lines"></canvas>
         </div>
-        <div class="cap" id="cap"></div>
       </div>
     </section>
 
@@ -119,11 +125,54 @@
   </main>
 
   <footer class="statusbar" id="status">
-    <span id="status-left">Select: click a point and drag to move it. Delete removes the picked point.</span>
-    <span class="status-mid">Your font stays in this browser.</span>
-    <span id="status-build">Build 3</span>
+    <span class="status-glyph" id="status-glyph">Character A · U+0041 · A · advance 600</span>
+    <span class="status-mid" id="status-mid">Your font stays in this browser.</span>
+    <div class="zoom-group" role="group" aria-label="Scale">
+      <button class="zbtn" type="button" id="zoom-out" title="Zoom out (Ctrl+−)" aria-label="Zoom out">−</button>
+      <button class="zbtn zpct" type="button" id="zoom-pct" title="Scale: click to fit (100%)" aria-label="Scale: click to fit">100%</button>
+      <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
+      <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
+    </div>
+    <span id="status-build">Build 4</span>
   </footer>
 </div>
+
+<dialog class="dialog" id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+  <form method="dialog">
+    <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+    <table class="keys-table">
+      <tbody>
+        <tr><td><kbd>V</kbd> <kbd>P</kbd> <kbd>U</kbd> <kbd>E</kbd></td><td>Select, Pen, Shape, Erase</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Close the shape you are drawing</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Drop the shape you are drawing, or clear the picked point</td></tr>
+        <tr><td><kbd>Del</kbd> / <kbd>Backspace</kbd></td><td>Remove the picked point</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the project file</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a project or a font file</td></tr>
+        <tr><td><kbd>/</kbd></td><td>Find a character</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>−</kbd></td><td>Zoom in / zoom out (25% steps)</td></tr>
+        <tr><td><kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Fit the glyph box on screen (100%)</td></tr>
+        <tr><td><kbd>Space</kbd>+drag / middle drag</td><td>Move the view (pan)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+wheel</td><td>Zoom at the pointer</td></tr>
+        <tr><td>Wheel / <kbd>Shift</kbd>+wheel</td><td>Move the view up and down / left and right</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+      </tbody>
+    </table>
+    <menu><button class="btn" value="close">Close</button></menu>
+  </form>
+</dialog>
+
+<dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
+  <form method="dialog">
+    <h2 id="about-title">FontCraft</h2>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, edit their outlines as vector nodes, and export a real <code>.ttf</code> font. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 4</p>
+    <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
+    <menu><button class="btn" value="close">Close</button></menu>
+  </form>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,application/json,font/ttf,font/otf" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf,application/octet-stream" hidden>
 <script src="js/model.js?v=3"></script>
@@ -132,6 +181,7 @@
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
 <script src="js/vector.js?v=3"></script>
 <script src="js/craft-fonts.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/view.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

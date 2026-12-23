@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 3).
+Last update: December 23, 2026 (Build 4).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -14,10 +14,11 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/vector.js` | `window.FontCraftVector` | `require('./js/vector.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
+| `js/view.js` | `window.FontCraftView` | `require('./js/view.js')` |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
-craft-fonts, app.
+craft-fonts, view, app.
 
 ## `js/model.js`
 
@@ -147,6 +148,27 @@ To move the catalog to a newer commit of `craft-fonts`, edit `commit`, the
 `file` and content fields together (the tests check the shape, the seven
 entries and that the URL base is pinned).
 
+## `js/view.js`
+
+The canvas view math used by the studio: the glyph box is laid out on the
+cartesian canvas, zoom 1 is "fit" (the whole box in the frame), pan is in font
+units (0, 0 = centred).
+
+- Constants: `MIN_ZOOM` = 0.25, `MAX_ZOOM` = 8, `ZOOM_STEP` = 0.25 (one button
+  or key step), `WHEEL_STEP` = 1.25 (one wheel notch).
+- `clampZoom(value)` → zoom in range, rounded to 3 decimals (`1` for a
+  non-number).
+- `zoomStep(zoom, direction)` → one 25% step in (`direction >= 0`) or out.
+- `zoomWheel(zoom, zoomIn)` → one wheel step ×1.25 or ÷1.25.
+- `percent(zoom)` → `'125%'` text for the bottom bar.
+- `layout(box, cssW, cssH, zoom, pan, pad)` → `{ scale, originX,
+  baselineY, left, top, width, height }`: the draw scale, the screen position
+  of font unit (0, 0), and the paper rectangle in CSS pixels.
+- `panForZoom(pan, px, py, cssW, cssH, scale, nextScale)` → pan that keeps
+  the font unit under the pointer `(px, py)` in place (Ctrl+wheel).
+- `panBy(pan, dxPx, dyPx, scale)` → pan for a drag or wheel move in screen
+  pixels (drag right moves the paper right; wheel down moves the paper up).
+
 ## `js/app.js` and browser storage
 
 The studio keeps its state inside its own closure (no public bridge yet).
@@ -155,7 +177,7 @@ Keys and stores:
 | Where | What |
 | --- | --- |
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
-| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab }` |
+| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom }` |
 | IndexedDB `fontcraft` → object store `sources` | `key → Uint8Array` of each imported source font |
 
 Every storage call is wrapped in try/catch. On start the app loads the saved
@@ -167,4 +189,4 @@ Source font block explains how to reconnect.
 
 | Module | Build | Exports (planned) |
 | --- | --- | --- |
-| `js/woff.js` | 4 | `buildWOFF(font)`, `buildWOFF2(font)` |
+| `js/woff.js` | 5 | `buildWOFF(font)`, `buildWOFF2(font)` |
