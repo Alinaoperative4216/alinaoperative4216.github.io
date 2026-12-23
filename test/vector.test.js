@@ -92,3 +92,35 @@ test('removeOverlap does not lose a whole glyph to rounding and gives whole coor
   }
   assert.equal(Math.round(Math.abs(totalArea(out))), 64 + 64 - 36);
 });
+
+test('subtractShape cuts the picked contour out of the others', () => {
+  const base = Model.rectangleContour(0, 0, 300, 300);
+  const cutter = Model.rectangleContour(100, 100, 400, 200);
+  const out = Vector.subtractShape([base, cutter], 1);
+  assert.ok(Array.isArray(out));
+  // 90000 - 200 x 100 = 70000, outer clockwise with a notch
+  assert.ok(Math.abs(Math.abs(totalArea(out)) - 70000) < 1, 'area: ' + Math.abs(totalArea(out)));
+  assert.ok(totalArea(out) < 0);
+  const b = bounds(out);
+  assert.deepEqual(b, { xMin: 0, xMax: 300, yMin: 0, yMax: 300 });
+  // subtract the other way round leaves the part of the base outside the cutter
+  const other = Vector.subtractShape([base, cutter], 0);
+  assert.ok(Math.abs(Math.abs(totalArea(other)) - 10000) < 1, 'area: ' + Math.abs(totalArea(other)));
+  assert.deepEqual(bounds(other), { xMin: 300, xMax: 400, yMin: 100, yMax: 200 });
+  assert.equal(Vector.subtractShape([base], 0), null, 'needs two shapes');
+  assert.equal(Vector.subtractShape([base, cutter], 5), null, 'bad index');
+});
+
+test('intersectShapes keeps the overlap and excludeShapes keeps the non-overlap', () => {
+  const a = Model.rectangleContour(0, 0, 200, 200);
+  const b = Model.rectangleContour(100, 100, 300, 300);
+  const both = Vector.intersectShapes([a, b]);
+  assert.equal(both.length, 1);
+  assert.ok(Math.abs(Math.abs(totalArea(both)) - 10000) < 1);
+  assert.deepEqual(bounds(both), { xMin: 100, xMax: 200, yMin: 100, yMax: 200 });
+
+  const xor = Vector.excludeShapes([a, b]);
+  assert.ok(Math.abs(Math.abs(totalArea(xor)) - 60000) < 1, '40000 + 40000 - 2 x 10000');
+  assert.equal(Vector.excludeShapes([]).length, 0);
+  assert.equal(Vector.intersectShapes([Model.rectangleContour(0, 0, 100, 100), Model.rectangleContour(500, 500, 600, 600)]).length, 0, 'no overlap leaves nothing');
+});

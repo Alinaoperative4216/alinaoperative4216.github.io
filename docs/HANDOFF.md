@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 4).
+Last update: December 23, 2026 (Build 5).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -13,7 +13,8 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Live site (the same files) | <https://xoxide101.github.io/fontcraft/> — GitHub Pages serves `main`, repo root |
 | Workspace copy | `apps/fontcraft/` in the Craft workspace |
 | Studio base (read) | <https://github.com/xoxide101/presscraft> — the PressCraft studio pattern |
-| ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23. Shared parts: Craft Fonts store, Info facts, Glyphs/Guides words, and the 10 tables its reader reads (the same set FontCraft writes). See SPEC §2. |
+| ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23 at commit `8822ac9`. Shared parts: Craft Fonts store, Info facts, the 10 tables its reader reads (the same set FontCraft writes), and in Build 5 its glyph tools: cell copy (Character, Code Point, HTML Entity, Glyph Name), Tester, Waterfall (size ladder) and Compare with Guides. See SPEC §2. |
+| GeoCraft base chosen by the user (read) | **VectorCraft** <https://github.com/storytold/vectorcraft> at commit `3410d10` — source of the Build 5 image and curve tools: Image Trace (six Black and White presets with the same values, from `crates/trace/src/params.rs`), Curve tool, Add / Convert / Delete anchor point, Simplify, Pathfinder booleans (Subtract, Intersect, Exclude, Unite), Flip, Rotate 90°, handle lines. No code copied (Rust desktop app); `js/curve.js` and `js/trace.js` are fresh JavaScript. |
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
@@ -21,16 +22,56 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 4)
+## State of the work (Build 5)
 
-- `build.json`: app `fontcraft`, version 1, revision 5, build 4. The bottom
-  bar reads `Build <build>` (4); the badge reads `v1 · 5`.
-- Tests: 51, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
-  `ttf` 10, `vector` 6, `view` 7.
+- `build.json`: app `fontcraft`, version 1, revision 6, build 5. The bottom
+  bar reads `Build <build>` (5); the badge reads `v1 · 6`.
+- Tests: 70, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+  `ttf` 10, `vector` 8, `curve` 10, `trace` 7, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules). Only the first download of a Craft Fonts entry
   needs a network link.
+- Module `?v=` marks: `css/fontcraft.css`, `js/vector.js`, `js/curve.js`,
+  `js/trace.js`, `js/app.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at
+  `?v=3`.
+- Build 5 browser check (Cloud browser on a local server, 1280×800 and
+  600×900; no page errors):
+  - Curve tool: 3 clicks + Enter made `1 shape · 6 points` (3 on-curve, 3
+    controls, checked in `fontcraft.project.v1`).
+  - Convert: `Shift+C` + click made a smooth point a corner (6 → 4 points,
+    "Point is a corner: its handles are gone."), again made it smooth (4 → 6).
+  - Add point: `+` on a curve → 8 points, same curve, "Added a point at
+    400, 765."; Delete point `−` → 5 points (the corner took its handles).
+  - Shape (rectangle + ellipse on `B`): Intersect → 1 shape · 41 points;
+    Exclude → 2 shapes · 136 points; Subtract → 1 shape · 43 points; Undo
+    restored 2 shapes each time. Flip H mirrored the side bearings
+    (`Left 79 · Right −363` → `Left −363 · Right 79`); Rotate 90° changed
+    them to `Left −280 · Right 162`. Simplify on the simple ellipse left it at
+    8 points ("already simple").
+  - Picture: imported a 200×200 PNG as guide for `H` → "Paths 4 · Anchors
+    92" live preview; preset Technical Drawing set Threshold 128 / Corners
+    100 / Noise 1 / Snap on; moving Threshold turned the preset to Custom;
+    **Trace** → `4 shapes · 92 points` (ring outer + hole + two bar halves;
+    the ring hole came out counter-clockwise).
+  - Cells: right-click `&` opened the menu (Copy Character, Code Point,
+    HTML Entity, Glyph Name); HTML Entity flashed `Copied HTML entity: &amp;`;
+    double-click copied the character; Enter on a focused cell copied it
+    without changing the picked glyph; cell size 4 gave 51 px cells.
+  - Preview…: "Preview font ready: 1,900 bytes written from this project.";
+    sample followed the picked glyph; size 64 pt, centre alignment and
+    Guides (Cap height, x-height, Baseline) applied; Waterfall showed the 18
+    sizes 8–120 pt; Compare without a source showed its note. After
+    **Import font…** of a small generated source TTF, Compare showed This
+    font (`FontCraftPreview1`) against Source font (`FontCraftSource1`); TTF
+    export of that project: 1,548 bytes, 10 tables, 96 source glyphs, Font
+    check: pass.
+  - Menus: Edit shows Subtract / Intersect / Exclude / Remove overlap off
+    with one shape, Simplify / Flip / Rotate on; Tools has the 4 new tools;
+    shortcuts list has 19 rows; About reads `FontCraft v1 · Build 5`.
+  - Layout: 1280×800 ribbon wraps to 2 rows (83 px), no sideways overflow;
+    600×900 ribbon wraps to a `.ribbon-group` that wraps its buttons, no
+    sideways overflow, preview dialog fits.
 - Build 4 browser check (Cloud browser on a local server, 1280×800 and
   600×900):
   - Menu bar shows File, Edit, View, Tools, Help; dropdowns paint above the
@@ -65,7 +106,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 4)
+## What the app is (Build 5)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -97,6 +138,48 @@ Built so far:
      percent readout or Fit button; `Ctrl+wheel` zooms at the pointer; wheel
      and `Shift+wheel` pan; `Space`+drag or middle drag pan. Zoom is saved in
      `fontcraft.ui.v1`; pan resets on a new character.
+   - **Curve and path tools (Build 5):** `js/curve.js` (`FontCraftCurve`).
+     Curve tool (`C`): smooth points through clicks, closed like the Pen.
+     Add point (`+`): split a line or quadratic by de Casteljau without a
+     shape change. Delete point (`−`): an on-curve point takes its handles
+     with it. Convert (`Shift+C`): corner ⇄ smooth with mirrored handles.
+     Handle lines are drawn on the canvas for every control point. Simplify
+     (closed RDP + fit, tolerance `upm / 500`; never adds nodes), Flip H in
+     the advance width, Flip V, Rotate 90° clockwise around the outline
+     centre (`flipX` / `flipY` reverse contours so outer stays clockwise).
+     Inspector and Edit menu: Subtract / Intersect / Exclude (via
+     `js/vector.js` + the plugin clipper), Simplify, Flip H, Flip V, Rotate.
+     Subtract uses the picked contour, or the last one.
+   - **Picture guide and Image Trace (Build 5):** `js/trace.js`
+     (`FontCraftTrace`). **Import picture…** (`#picture-file`) reads the image
+     into an offscreen canvas (max side 512 px) kept in `state.guides` by
+     codepoint (session only). The canvas draws it dimmed (alpha 0.32) behind
+     the picked glyph, fitted from the baseline to the cap height across the
+     advance width, centred, aspect kept. The inspector block shows the six
+     VectorCraft Black and White presets, Threshold / Paths / Corners / Noise
+     sliders, Snap curves to lines, live dashed preview (`state.tracePreview`),
+     counts (`#trace-counts`) and **Trace** (`#trace-btn`: replaces the
+     glyph's contours, one undo step). Threshold uses luminance
+     `0.299 R + 0.587 G + 0.114 B` with alpha > 127. RDP tolerance is wider
+     than VectorCraft's (0.75 / 1.10 / 1.75 px at Paths 100 / 50 / 0) because
+     FontCraft fits the bare pixel staircase; corner angle = `90 − 0.55 ×
+     Corners` degrees. Trace settings are saved in `fontcraft.ui.v1`.
+   - **Glyph tools (Build 5):** Characters grid `--cell-cols` from the
+     `#cell-size` slider (4–10, saved as `gridCols`); cell context menu
+     (`#cell-menu`: Character, Code Point, HTML Entity from `NAMED_ENTITIES`
+     else `&#x…;`, Glyph Name) and double-click / Enter to copy; copy uses
+     `navigator.clipboard.writeText` with an `execCommand('copy')` fallback
+     and flashes `Copied <what>: <text>`.
+   - **Preview dialog (Build 5):** `#preview-dialog` with tabs Tester /
+     Waterfall / Compare. The preview font is built synchronously with
+     `TTF.buildTTF(state.font, { source })` (30 ms timeout) and loaded as
+     `FontFace` `FontCraftPreviewN`; the source font face is `FontCraftSourceN`
+     from the IndexedDB bytes. Tester: sample text, size 8–120 pt, alignment,
+     Guides (cap height, x-height, baseline; labels via CSS `::after`
+     `data-label` so they stay out of the text). Waterfall: `LADDER` = 8, 9,
+     10, 11, 12, 14, 16, 18, 21, 24, 28, 32, 36, 48, 60, 72, 96, 120 pt.
+     Compare: this font vs source font side by side, with guides on the
+     source column; without a source font it shows a note.
 3. **Drawing tools (Build 2):** Select (`V`), Pen (`P`, drag pulls a curve
    handle, click the first point or Enter closes, Esc drops the shape), Shape
    (`U`, rectangle or ellipse), Erase (`E`). Undo/redo (120 steps, `Ctrl+Z` /
@@ -127,9 +210,12 @@ Built so far:
    `<family>.fontcraft.json`; **Open…** reads a project or a font; **New**
    starts a blank font; `Ctrl+S` saves. **+ Character** adds a character.
 
-Not built yet: `.woff`/`.woff2` export (Build 4), spacing and kerning tools
-(Build 4), preview page, sending a font to `craft-fonts`, picture tracing,
-start screen.
+Not built yet: `.woff`/`.woff2` export (Build 6), spacing and kerning tools
+(Build 6), sending a font to `craft-fonts`, start screen and starter sets
+(Build 7). Left out of Build 5 on purpose: VectorCraft's colour and grayscale
+trace, gradients, strokes, live shapes, OpenType features and variable axes
+(a font glyph here is a single-colour outline); the picture guide is not
+saved in the project file.
 
 ## Files
 
@@ -138,7 +224,9 @@ start screen.
     js/model.js             the font project document and shape helpers
     js/sfnt.js              reads .ttf/.otf fonts (glyf + CFF) into vector contours
     js/ttf.js               writes a .ttf: ten tables, checksums, source merge
-    js/vector.js            curve flattening and Remove overlap
+    js/vector.js            curve flattening, Remove overlap, Subtract, Intersect, Exclude
+    js/curve.js             curve and path math: Curve tool, Add/Convert/Delete point, Simplify, Flip, Rotate
+    js/trace.js             Image Trace: mask, denoise, edge loops, presets, trace
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
     js/view.js              zoom and pan math (font box layout on the canvas)
@@ -149,7 +237,9 @@ start screen.
     test/model.test.js      22 tests for js/model.js
     test/sfnt.test.js       6 tests for js/sfnt.js
     test/ttf.test.js        10 tests for js/ttf.js
-    test/vector.test.js     6 tests for js/vector.js
+    test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
+    test/curve.test.js      10 tests for js/curve.js
+    test/trace.test.js      7 tests for js/trace.js
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     docs/SPEC.md            product spec and the short plan
     docs/TTF-PLAN.md        TrueType export and import notes, as built
@@ -159,15 +249,17 @@ start screen.
 `js/model.js` is a UMD-style script: in the browser it sets
 `window.FontCraftModel`; in Node `require('./js/model.js')` returns the same
 API. The other modules follow the same pattern (`FontCraftSfnt`,
-`FontCraftTTF`, `FontCraftVector`, `FontCraftCatalog`; the vendored clipper
-sets `window.polygonClipping`). That is how the page stays double-click
+`FontCraftTTF`, `FontCraftVector`, `FontCraftCurve`, `FontCraftTrace`,
+`FontCraftCatalog`; the vendored clipper sets `window.polygonClipping`). That is how the page stays double-click
 offline and still has tests.
 
 ## Storage
 
 - `fontcraft.project.v1` — the open project, `serializeFont` text (autosave).
   For an imported font: the overlay glyphs only, plus the `source` link.
-- `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom }`.
+- `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom, gridCols, trace }`
+  (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`).
+  Picture guides and the trace preview stay in memory only.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -185,8 +277,8 @@ offline and still has tests.
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/craft-fonts.js js/view.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 51 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/view.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 70 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -197,8 +289,8 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `view.js` and `app.js` are `?v=4`; the
-   other modules are `?v=3`).
+   `?v=` mark in `index.html` (CSS, `vector.js`, `curve.js`, `trace.js` and
+   `app.js` are `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -232,20 +324,24 @@ root git is a different repo: never stage or commit FontCraft there.
 
 ## Next steps
 
-1. **Build 5:** `.woff` (zlib via `CompressionStream('deflate')`) and
+1. **Build 6:** `.woff` (zlib via `CompressionStream('deflate')`) and
    `.woff2` (choose a Brotli encoder); spacing and kerning tools (`kern` or
    `GPOS` in the export); name the Craft Fonts store in the export text.
-2. **Build 6:** preview specimen, send a finished font to `craft-fonts`
-   (zip download the user uploads, or a commit), start screen and starter
-   sets, `AGENTS.md`.
+   (The Build 5 plan slot was used for the image, curve and glyph tools;
+   the ABDCraft preview — Tester, Waterfall, Compare with Guides — came in
+   with it, so Build 6 no longer needs a separate preview page.)
+2. **Build 7:** send a finished font to `craft-fonts` (zip download the user
+   uploads, or a commit), start screen and starter sets, `AGENTS.md`.
 3. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`/`.woff`; a
    cache-size readout for the `sources` store; moving `craft-fonts` to a newer
-   commit (edit `js/craft-fonts.js` and the catalog test).
+   commit (edit `js/craft-fonts.js` and the catalog test); storing picture
+   guides in the project file if users ask for it; colour tracing (not
+   planned for one-colour glyphs).
 
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (51 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (70 tests).
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.
 5. Keep the page working by double-click (`file://`): classic scripts, no

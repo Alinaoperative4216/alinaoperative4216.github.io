@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 4).
+Last update: December 23, 2026 (Build 5).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -12,13 +12,15 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/sfnt.js` | `window.FontCraftSfnt` | `require('./js/sfnt.js')` |
 | `js/ttf.js` | `window.FontCraftTTF` | `require('./js/ttf.js')` |
 | `js/vector.js` | `window.FontCraftVector` | `require('./js/vector.js')` |
+| `js/curve.js` | `window.FontCraftCurve` | `require('./js/curve.js')` |
+| `js/trace.js` | `window.FontCraftTrace` | `require('./js/trace.js')` |
 | `js/vendor/craft-polyclip.js` | `window.polygonClipping` | `require('./js/vendor/craft-polyclip.js')` |
 | `js/craft-fonts.js` | `window.FontCraftCatalog` | `require('./js/craft-fonts.js')` |
 | `js/view.js` | `window.FontCraftView` | `require('./js/view.js')` |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
-craft-fonts, view, app.
+curve, trace, craft-fonts, view, app.
 
 ## `js/model.js`
 
@@ -118,13 +120,85 @@ the glyphs that were looked at).
 
 ## `js/vector.js`
 
-- `removeOverlap(contours, { tolerance? })` → contour nodes. Clockwise
-  contours are outer shapes, counter-clockwise contours are holes; outer
-  shapes are united and holes subtracted with the plugin polygon clipper.
-  Returns `[]` when nothing is left.
+- `removeOverlap(contours, { tolerance? })` → contour nodes (Pathfinder
+  Unite). Clockwise contours are outer shapes, counter-clockwise contours
+  are holes; outer shapes are united and holes subtracted with the plugin
+  polygon clipper. Returns `[]` when nothing is left.
+- `subtractShape(contours, index, { tolerance? })` → contour nodes, or
+  `null` for a bad index or fewer than two contours. Cuts the picked contour
+  (`index`) out of all the others.
+- `intersectShapes(contours, { tolerance? })` → contour nodes: the area every
+  contour covers.
+- `excludeShapes(contours, { tolerance? })` → contour nodes: the area covered
+  by an odd number of contours.
 - `flattenContour(nodes, tolerance?)` → ring `[[x, y], …]`.
 - `signedArea(ring)`, `ringToNodes(ring, clockwise)`, `DEFAULT_TOLERANCE`
   (`0.15` font units).
+
+## `js/curve.js`
+
+The curve and path tools taken from VectorCraft (`storytold/vectorcraft`).
+A contour is the model's closed list of nodes `{ x, y, on }`.
+
+- `normalize(nodes)` → a copy that starts on an on-curve point and makes
+  TrueType's implied on-curve midpoints explicit, so each segment is a line
+  (on, on) or one quadratic (on, off, on). The outline does not change.
+- `segments(nodes)` → `[{ from, ctrl, to, type, x0, y0, cx, cy, x1, y1 }]`
+  for the normalized contour (`ctrl` is `null` for a line).
+- `pointAt(seg, t)` → `[x, y]` on a segment.
+- `nearestPoint(nodes, x, y, maxDist)` → `{ seg, t, x, y, dist }` or `null`:
+  the point on the contour nearest to `(x, y)`, within `maxDist` font units.
+- `addPoint(nodes, segIndex, t)` → new nodes: splits a line or (de Casteljau)
+  a quadratic at `t`; the outline keeps its shape.
+- `deletePoint(nodes, index)` → new nodes. A deleted on-curve point takes
+  its handles with it (the neighbours join with a line); a deleted control
+  leaves a line. May return fewer than two nodes.
+- `togglePoint(nodes, index)` → `{ nodes, kind }`: corner → smooth (two
+  mirrored handles along the line between the neighbours), smooth → corner
+  (handles removed). `kind` is `'smooth'` or `'corner'`.
+- `isSmooth(nodes, index)` → true when an on-curve node has controls on both
+  sides.
+- `smoothContour(anchors)` → nodes on, off, on…: a closed smooth curve
+  through every anchor (Catmull-Rom cubic tangents converted to quadratic
+  controls), used by the Curve tool.
+- `fitPolygon(points, { cornerDeg? })` → nodes: closed ring fitting (sharp
+  turns stay on-curve corners, runs between them become quadratic curves).
+- `flattenRing(nodes, tolerance?)` → dense ring `[[x, y], …]`;
+  `simplifyRing(ring, tol)` → closed RDP.
+- `simplify(nodes, tolerance?)` → flatten, closed RDP, fit again; returns the
+  original normalized nodes when the fit would not reduce the node count.
+- `flipX(contours, axis)`, `flipY(contours, axis)` → mirrored contours
+  (each outline reversed, so outer shapes stay clockwise).
+- `rotateQuarter(contours, turns, cx, cy)`, `translate(contours, dx, dy)`.
+- `countNodes(contours)` → `{ nodes, anchors }`.
+
+## `js/trace.js`
+
+Picture tracing, the Black and White half of VectorCraft's Image Trace
+(`storytold/vectorcraft`, `crates/trace/src/params.rs`).
+
+- `PRESETS`: the six Black and White presets with VectorCraft's values:
+  `default`, `black-and-white-logo`, `sketched-art`, `silhouettes`,
+  `line-art`, `technical-drawing` — `{ id, name, threshold, paths, corners,
+  noise, snap }`.
+- `DEFAULTS` = `{ threshold: 128, paths: 50, corners: 75, noise: 25, snap: false }`.
+- `settings(options)` → clamped settings; `presetSettings(id)` → a preset's
+  values.
+- `buildMask(imageData, threshold, out?)` → `Uint8Array` ink mask: alpha > 127
+  and luminance < threshold.
+- `denoise(mask, W, H, noise)` → removes ink areas smaller than `noise`
+  pixels and fills enclosed paper areas smaller than `noise` pixels.
+- `edgeLoops(mask, W, H)` → boundary rings of pixel corners (ink on the
+  right), outer loops and holes.
+- `trace(imageData, placement, options)` → `{ contours, paths, anchors }`.
+  `imageData` is `{ width, height, data }` (RGBA); `placement` is
+  `{ x, y, width, height }` in font units (lower-left corner and size). The
+  pixel edge is simplified with closed RDP (0.75 px at Paths 100, 1.10 px at
+  50, 1.75 px at 0 — wider than VectorCraft's 0.08 / 0.33 / 0.78 because
+  FontCraft fits the bare pixel staircase), fitted with
+  `Curve.fitPolygon` (corners `90 − 55 × corners / 100` degrees) and, with
+  Snap, straightened (2.5°, 0.5 px; near-straight curves become lines).
+  Outer contours come out clockwise, holes counter-clockwise.
 
 ## `js/vendor/craft-polyclip.js`
 
@@ -177,16 +251,18 @@ Keys and stores:
 | Where | What |
 | --- | --- |
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
-| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom }` |
+| localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`) |
 | IndexedDB `fontcraft` → object store `sources` | `key → Uint8Array` of each imported source font |
 
 Every storage call is wrapped in try/catch. On start the app loads the saved
 project and reconnects `font.source` from IndexedDB by key; if the bytes are
 missing (another browser, cleared data) the overlay still opens and the
-Source font block explains how to reconnect.
+Source font block explains how to reconnect. Picture guides (`state.guides`,
+keyed by codepoint) and the trace preview are kept for the session only and
+are not saved.
 
 ## Planned modules (not built yet)
 
 | Module | Build | Exports (planned) |
 | --- | --- | --- |
-| `js/woff.js` | 5 | `buildWOFF(font)`, `buildWOFF2(font)` |
+| `js/woff.js` | 6 | `buildWOFF(font)`, `buildWOFF2(font)` |

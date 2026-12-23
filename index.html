@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=4">
+<link rel="stylesheet" href="css/fontcraft.css?v=5">
 </head>
 <body>
 <div class="app" id="app">
@@ -37,17 +37,22 @@
     <div class="ribbon-group">
       <span class="ribbon-label">Characters</span>
       <button class="btn" type="button" id="add-char-btn" title="Add a character to the font">+ Character</button>
-      <button class="btn" type="button" disabled title="Import a picture to trace comes later">Import picture…</button>
+      <button class="btn" type="button" id="import-picture-btn" title="Import a picture to trace over. It is a guide, never part of the font.">Import picture…</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Font</span>
       <button class="btn" type="button" id="import-font-btn" title="Open a .ttf or .otf font for editing in vector mode">Import font…</button>
       <button class="btn" type="button" id="craft-tab-btn" title="Fonts used by the other Craft apps">Craft Fonts</button>
+      <button class="btn" type="button" id="preview-btn" title="Preview the font: Tester, Waterfall and Compare">Preview…</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Draw</span>
       <button class="btn" type="button" data-tool="select" aria-pressed="true" title="Select and move points (V)">Select</button>
-      <button class="btn" type="button" data-tool="pen" aria-pressed="false" title="Add points and curves (P)">Pen</button>
+      <button class="btn" type="button" data-tool="pen" aria-pressed="false" title="Add corner points and pull curve handles (P)">Pen</button>
+      <button class="btn" type="button" data-tool="curve" aria-pressed="false" title="Click to place smooth curve points (C)">Curve</button>
+      <button class="btn" type="button" data-tool="add" aria-pressed="false" title="Click an outline to add a point there (+)">Add point</button>
+      <button class="btn" type="button" data-tool="convert" aria-pressed="false" title="Click a point to change it between a corner and a smooth point (Shift+C)">Convert</button>
+      <button class="btn" type="button" data-tool="delete" aria-pressed="false" title="Click a point to remove it (−)">Delete point</button>
       <button class="btn" type="button" data-tool="shape" aria-pressed="false" title="Draw a rectangle or ellipse (U)">Shape</button>
       <select class="btn" id="shape-kind" title="Shape to draw" aria-label="Shape to draw">
         <option value="rect">Rectangle</option>
@@ -75,6 +80,7 @@
       </div>
       <div class="search-wrap" id="search-wrap">
         <input class="search" id="glyph-search" type="search" placeholder="Find a character or U+0041" aria-label="Find a character" autocomplete="off" spellcheck="false">
+        <input class="cell-size" id="cell-size" type="range" min="4" max="10" step="1" value="7" title="Cell size: fewer columns make bigger cells" aria-label="Cell size">
       </div>
       <div class="tabbody" id="glyph-grid" role="tabpanel" aria-labelledby="tab-characters"></div>
       <div class="tabbody" id="craft-panel" role="tabpanel" aria-labelledby="tab-craft" hidden></div>
@@ -102,6 +108,47 @@
           <button class="btn" type="button" id="reverse-btn" title="Reverse the direction of the picked outline, or of the only outline">Reverse outline</button>
           <button class="btn" type="button" id="merge-btn" title="Remove overlaps with the polygon clipper (curves stay vector)">Remove overlap</button>
         </div>
+        <div class="btn-row">
+          <button class="btn" type="button" id="subtract-btn" title="Cut the picked shape out of the other shapes (Subtract)">Subtract</button>
+          <button class="btn" type="button" id="intersect-btn" title="Keep only the area every shape covers (Intersect)">Intersect</button>
+          <button class="btn" type="button" id="exclude-btn" title="Keep the areas covered by one shape only (Exclude)">Exclude</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="button" id="simplify-btn" title="Remove extra points and keep the shape (Simplify)">Simplify</button>
+          <button class="btn" type="button" id="flip-h-btn" title="Mirror the glyph left to right in its advance width">Flip H</button>
+          <button class="btn" type="button" id="flip-v-btn" title="Mirror the glyph up and down">Flip V</button>
+          <button class="btn" type="button" id="rotate-btn" title="Turn the glyph a quarter turn clockwise">Rotate 90°</button>
+        </div>
+      </section>
+      <section class="insp-block" id="picture-block">
+        <h3>Picture and Image Trace</h3>
+        <p class="hint" id="picture-line">No picture in this character. Import a picture to trace over it; the picture is a guide, never part of the font.</p>
+        <div class="btn-row">
+          <button class="btn" type="button" id="picture-btn" title="Choose a picture for this character">Import picture…</button>
+          <button class="btn" type="button" id="picture-remove-btn" disabled title="Take the picture off this character">Remove picture</button>
+        </div>
+        <label class="field"><span>Preset</span>
+          <select id="trace-preset" class="field-select" aria-label="Image Trace preset">
+            <option value="default">Default</option>
+            <option value="black-and-white-logo">Black and White Logo</option>
+            <option value="sketched-art">Sketched Art</option>
+            <option value="silhouettes">Silhouettes</option>
+            <option value="line-art">Line Art</option>
+            <option value="technical-drawing">Technical Drawing</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="trace-row"><span>Threshold</span><input id="trace-threshold" type="range" min="0" max="255" step="1" value="128"><output id="trace-threshold-out">128</output></label>
+        <label class="trace-row"><span>Paths</span><input id="trace-paths" type="range" min="0" max="100" step="1" value="50"><output id="trace-paths-out">50</output></label>
+        <label class="trace-row"><span>Corners</span><input id="trace-corners" type="range" min="0" max="100" step="1" value="75"><output id="trace-corners-out">75</output></label>
+        <label class="trace-row"><span>Noise</span><input id="trace-noise" type="range" min="1" max="100" step="1" value="25"><output id="trace-noise-out">25</output></label>
+        <label class="check"><input id="trace-snap" type="checkbox"><span>Snap curves to lines</span></label>
+        <label class="check"><input id="trace-preview" type="checkbox" checked><span>Preview while I change settings</span></label>
+        <p class="hint" id="trace-counts">Trace counts appear here.</p>
+        <div class="btn-row">
+          <button class="btn primary" type="button" id="trace-btn" disabled title="Turn the picture into outlines for this character">Trace</button>
+        </div>
+        <p class="hint">The picture is fitted from the baseline to the cap height, across the advance width. FontCraft uses the Black and White Image Trace presets; a glyph is one colour, so white is always left out. Trace replaces this character's outlines; Undo brings them back.</p>
       </section>
       <section class="insp-block">
         <h3>Font</h3>
@@ -133,7 +180,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 4</span>
+    <span id="status-build">Build 5</span>
   </footer>
 </div>
 
@@ -142,10 +189,14 @@
     <h2 id="shortcuts-title">Keyboard shortcuts</h2>
     <table class="keys-table">
       <tbody>
-        <tr><td><kbd>V</kbd> <kbd>P</kbd> <kbd>U</kbd> <kbd>E</kbd></td><td>Select, Pen, Shape, Erase</td></tr>
+        <tr><td><kbd>V</kbd> <kbd>P</kbd> <kbd>C</kbd> <kbd>U</kbd> <kbd>E</kbd></td><td>Select, Pen, Curve, Shape, Erase</td></tr>
+        <tr><td><kbd>+</kbd></td><td>Add point: click an outline to add a point there</td></tr>
+        <tr><td><kbd>−</kbd></td><td>Delete point: click a point to remove it</td></tr>
+        <tr><td><kbd>Shift</kbd>+<kbd>C</kbd></td><td>Convert point: corner to smooth, smooth to corner</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Close the shape you are drawing</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Drop the shape you are drawing, or clear the picked point</td></tr>
         <tr><td><kbd>Del</kbd> / <kbd>Backspace</kbd></td><td>Remove the picked point</td></tr>
+        <tr><td>Double-click a cell</td><td>Copy its character (right-click a cell copies character, code point, HTML entity or glyph name)</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Redo</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save the project file</td></tr>
@@ -166,22 +217,61 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, edit their outlines as vector nodes, and export a real <code>.ttf</code> font. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 4</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, preview the font in words and at sizes, and export a real <code>.ttf</code> font. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 5</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
 </dialog>
 
+<div class="ctx-menu" id="cell-menu" role="menu" aria-label="Character actions" hidden></div>
+
+<dialog class="dialog dialog-wide" id="preview-dialog" aria-labelledby="preview-title">
+  <div class="pv-head">
+    <h2 id="preview-title">Preview</h2>
+    <label class="pv-sample-field"><span>Sample</span><input id="pv-sample" type="text" maxlength="120" value="Handgloves" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div class="pv-tabs" role="tablist" aria-label="Preview view">
+    <button class="tab" role="tab" id="pv-tab-tester" type="button" aria-selected="true" data-pv-tab="tester">Tester</button>
+    <button class="tab" role="tab" id="pv-tab-waterfall" type="button" aria-selected="false" data-pv-tab="waterfall">Waterfall</button>
+    <button class="tab" role="tab" id="pv-tab-compare" type="button" aria-selected="false" data-pv-tab="compare">Compare</button>
+  </div>
+  <p class="hint pv-status" id="pv-status" role="status">Open Preview to load the font from this project.</p>
+  <section class="pv-pane" id="pv-pane-tester" role="tabpanel" aria-labelledby="pv-tab-tester">
+    <div class="pv-controls">
+      <label class="pv-ctl"><span>Size</span><input id="pv-size" type="range" min="8" max="120" step="1" value="36"><output id="pv-size-out">36 pt</output></label>
+      <label class="pv-ctl"><span>Align</span>
+        <select id="pv-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+      </label>
+      <label class="check"><input id="pv-guides" type="checkbox"><span>Guides: baseline, x-height, cap height</span></label>
+    </div>
+    <div class="pv-paper" id="pv-test-paper"><div class="pv-text" id="pv-test-sample">Handgloves</div></div>
+  </section>
+  <section class="pv-pane" id="pv-pane-waterfall" role="tabpanel" aria-labelledby="pv-tab-waterfall" hidden>
+    <div class="pv-waterfall" id="pv-waterfall"></div>
+  </section>
+  <section class="pv-pane" id="pv-pane-compare" role="tabpanel" aria-labelledby="pv-tab-compare" hidden>
+    <p class="hint" id="pv-compare-note"></p>
+    <div class="pv-compare" id="pv-compare">
+      <div class="pv-col"><h3>This font</h3><div class="pv-paper"><div class="pv-text pv-guides" id="pv-compare-a"></div></div></div>
+      <div class="pv-col" id="pv-compare-b-col"><h3 id="pv-compare-b-title">Source font</h3><div class="pv-paper"><div class="pv-text pv-guides" id="pv-compare-b"></div></div></div>
+    </div>
+  </section>
+  <menu><button class="btn" type="button" id="pv-close">Close</button></menu>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,application/json,font/ttf,font/otf" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf,application/octet-stream" hidden>
+<input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
 <script src="js/model.js?v=3"></script>
 <script src="js/sfnt.js?v=3"></script>
 <script src="js/ttf.js?v=3"></script>
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
-<script src="js/vector.js?v=3"></script>
+<script src="js/vector.js?v=5"></script>
+<script src="js/curve.js?v=5"></script>
+<script src="js/trace.js?v=5"></script>
 <script src="js/craft-fonts.js?v=3"></script>
 <script src="js/view.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

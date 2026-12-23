@@ -9,6 +9,12 @@
  * glyph readout and scale (zoom, Fit), zoom and pan on the canvas, shortcuts
  * and About dialogs.
  *
+ * Build 5: the image and curve tools from VectorCraft (Add Anchor Point,
+ * Delete Anchor Point, Anchor Point / convert, Curvature, Simplify, the
+ * Pathfinder booleans and reflect/rotate) and a picture guide with Image
+ * Trace; the glyph tools from ABDCraft (cell size, copy character / code
+ * point / HTML entity / glyph name, Tester, Waterfall and Compare).
+ *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
  * edited glyphs back into the source font. Everything stays in this browser.
@@ -20,6 +26,8 @@
   const Sfnt = window.FontCraftSfnt;
   const TTF = window.FontCraftTTF;
   const Vector = window.FontCraftVector;
+  const Curve = window.FontCraftCurve;
+  const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
   const $ = function (id) { return document.getElementById(id); };
@@ -28,7 +36,7 @@
   const UI_KEY = 'fontcraft.ui.v1';
   const DB_NAME = 'fontcraft';
   const DB_STORE = 'sources';
-  const TOOLS = ['select', 'pen', 'shape', 'erase'];
+  const TOOLS = ['select', 'pen', 'curve', 'add', 'convert', 'delete', 'shape', 'erase'];
   const SHAPES = ['rect', 'ellipse'];
   const TABS = ['characters', 'craft'];
   const MAX_HISTORY = 120;
@@ -36,6 +44,16 @@
   const NODE_HIT_PX = 9;
   const CLOSE_HIT_PX = 11;
   const MIN_SHAPE_UNITS = 8;
+  const GRID_COLS = { min: 4, max: 10, value: 7 };
+  /* The Waterfall sizes, in points, from ABDCraft's Test tab. */
+  const LADDER = [8, 9, 10, 11, 12, 14, 16, 18, 21, 24, 28, 32, 36, 48, 60, 72, 96, 120];
+  const PICTURE_MAX = 512;
+  /* HTML character references: the named ones ABDCraft uses, else hex. */
+  const NAMED_ENTITIES = {
+    38: 'amp', 60: 'lt', 62: 'gt', 34: 'quot', 160: 'nbsp', 169: 'copy', 174: 'reg', 8482: 'trade',
+    8364: 'euro', 163: 'pound', 165: 'yen', 167: 'sect', 176: 'deg', 177: 'plusmn', 215: 'times',
+    247: 'divide', 8211: 'ndash', 8212: 'mdash', 8230: 'hellip', 171: 'laquo', 187: 'raquo'
+  };
 
   const state = {
     font: Model.createFont({ family: 'Untitled font' }),
@@ -53,6 +71,10 @@
     moreShownCount: 0,
     busy: false,
     zoom: 1, // 1 = fit: the whole glyph box is on screen
+    gridCols: GRID_COLS.value,
+    guides: {}, // picture guides by codepoint: { canvas, name, width, height } (this session)
+    trace: { preset: 'default', threshold: 128, paths: 50, corners: 75, noise: 25, snap: false, preview: true },
+    tracePreview: null, // { cp, contours } shown dashed until Trace or a setting change
     build: null
   };
 
@@ -66,8 +88,14 @@
   let drawQueued = false;
   let saveTimer = 0;
   let statusTimer = 0;
+  let traceTimer = 0;
   let editBefore = null;
   let checkFace = null;
+  let cellMenuCp = null;
+  const preview = {
+    face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
+    text: null, size: 36, align: 'left', guides: false, tab: 'tester', loading: false
+  };
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -183,6 +211,20 @@
         ? 'Shape: drag on the canvas to draw an ellipse.'
         : 'Shape: drag on the canvas to draw a rectangle.';
     }
+    if (state.tool === 'curve') {
+      return state.active == null
+        ? 'Curve: click to place a smooth point. Click the first point to close the shape.'
+        : 'Curve: click to place the next smooth point. Click the first point to close · Enter closes · Esc drops this shape.';
+    }
+    if (state.tool === 'add') {
+      return 'Add point: click an outline to add a point there. The curve keeps its shape.';
+    }
+    if (state.tool === 'convert') {
+      return 'Convert: click a point to change it between a corner and a smooth point.';
+    }
+    if (state.tool === 'delete') {
+      return 'Delete point: click a point to remove it. On a corner, its handles go too.';
+    }
     if (state.tool === 'erase') {
       return 'Erase: click a point to remove it, or click inside a shape to remove the whole shape.';
     }
@@ -247,17 +289,24 @@
     const canvas = $('glyph-canvas');
     if (!canvas) return;
     if (spaceDown) { canvas.style.cursor = 'grab'; return; }
-    canvas.style.cursor = state.tool === 'select' ? 'default' : state.tool === 'erase' ? 'cell' : 'crosshair';
+    canvas.style.cursor = state.tool === 'select' ? 'default'
+      : state.tool === 'erase' || state.tool === 'delete' ? 'cell'
+      : state.tool === 'convert' ? 'pointer'
+      : 'crosshair';
   }
 
   /* Keep the menu, ribbon and bottom bar in step with the state. */
   function syncChrome() {
     updateZoomUI();
+    const g = currentGlyph();
+    const shapes = g ? g.contours.length : 0;
     document.querySelectorAll('#menubar [data-need]').forEach(function (btn) {
       const need = btn.dataset.need;
       btn.disabled = need === 'undo' ? !past.length
         : need === 'redo' ? !future.length
         : need === 'selection' ? !state.selected
+        : need === 'multi' ? shapes < 2
+        : need === 'outline' ? shapes < 1
         : false;
     });
     const exportItem = document.querySelector('#menubar [data-cmd="export-ttf"]');
@@ -275,6 +324,7 @@
         { label: 'Save', keys: 'Ctrl+S', cmd: 'save', hint: 'Save the project as a .fontcraft.json file' },
         { sep: true },
         { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf or .otf font for editing in vector mode' },
+        { label: 'Import picture…', cmd: 'import-picture', hint: 'Load a picture as a guide for the picked character and trace it' },
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
         { sep: true },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
@@ -291,7 +341,15 @@
         { label: 'Delete picked point', keys: 'Del', cmd: 'delete-point', need: 'selection' },
         { sep: true },
         { label: 'Reverse outline', cmd: 'reverse', hint: 'Reverse the picked outline, or the only outline' },
-        { label: 'Remove overlap', cmd: 'merge', hint: 'Remove overlaps with the polygon clipper (curves stay vector)' }
+        { label: 'Remove overlap', cmd: 'merge', need: 'multi', hint: 'Remove overlaps with the polygon clipper (curves stay vector)' },
+        { label: 'Subtract', cmd: 'subtract', need: 'multi', hint: 'Cut the picked shape out of the others' },
+        { label: 'Intersect', cmd: 'intersect', need: 'multi', hint: 'Keep only the area every shape covers' },
+        { label: 'Exclude', cmd: 'exclude', need: 'multi', hint: 'Keep the areas covered by one shape only' },
+        { label: 'Simplify outline', cmd: 'simplify', need: 'outline', hint: 'Remove extra points and keep the shape' },
+        { sep: true },
+        { label: 'Flip horizontal', cmd: 'flip-h', need: 'outline', hint: 'Mirror the glyph left to right in its advance width' },
+        { label: 'Flip vertical', cmd: 'flip-v', need: 'outline', hint: 'Mirror the glyph up and down' },
+        { label: 'Rotate 90° clockwise', cmd: 'rotate-cw', need: 'outline', hint: 'Turn the glyph a quarter turn clockwise' }
       ]
     },
     {
@@ -300,6 +358,8 @@
         { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
         { label: 'Zoom out', keys: 'Ctrl+−', cmd: 'zoom-out' },
         { label: 'Fit glyph', keys: 'F', cmd: 'fit', hint: 'Fit the glyph box on screen (100%)' },
+        { sep: true },
+        { label: 'Preview…', cmd: 'preview', hint: 'Tester, Waterfall and Compare with the font from this project' },
         { sep: true },
         { label: 'Characters tab', cmd: 'tab-characters' },
         { label: 'Craft Fonts tab', cmd: 'tab-craft' },
@@ -311,6 +371,11 @@
       items: [
         { label: 'Select', keys: 'V', cmd: 'tool-select' },
         { label: 'Pen', keys: 'P', cmd: 'tool-pen' },
+        { label: 'Curve', keys: 'C', cmd: 'tool-curve', hint: 'Click to place smooth curve points' },
+        { label: 'Add point', keys: '+', cmd: 'tool-add', hint: 'Click an outline to add a point there' },
+        { label: 'Convert point', keys: 'Shift+C', cmd: 'tool-convert', hint: 'Click a point to change it between a corner and a smooth point' },
+        { label: 'Delete point', keys: '−', cmd: 'tool-delete', hint: 'Click a point to remove it' },
+        { sep: true },
         { label: 'Rectangle', keys: 'U', cmd: 'shape-rect' },
         { label: 'Ellipse', cmd: 'shape-ellipse' },
         { label: 'Erase', keys: 'E', cmd: 'tool-erase' }
@@ -407,6 +472,7 @@
       case 'open': $('open-file').click(); break;
       case 'save': saveFile(); break;
       case 'import-font': $('font-file').click(); break;
+      case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
       case 'export-ttf': exportTTF(); break;
       case 'export-woff2': flash('WOFF2 export comes in a later build.'); break;
@@ -416,6 +482,14 @@
       case 'delete-point': deleteSelectedNode(); break;
       case 'reverse': reverseOutline(); break;
       case 'merge': mergeOutlines(); break;
+      case 'subtract': subtractShape(); break;
+      case 'intersect': intersectShapes(); break;
+      case 'exclude': excludeShapes(); break;
+      case 'simplify': simplifyOutline(); break;
+      case 'flip-h': flipGlyph('h'); break;
+      case 'flip-v': flipGlyph('v'); break;
+      case 'rotate-cw': rotateGlyph(); break;
+      case 'preview': openPreview(); break;
       case 'zoom-in': zoomBy(1); break;
       case 'zoom-out': zoomBy(-1); break;
       case 'fit': fitView(); break;
@@ -428,6 +502,10 @@
         break;
       case 'tool-select': setTool('select'); break;
       case 'tool-pen': setTool('pen'); break;
+      case 'tool-curve': setTool('curve'); break;
+      case 'tool-add': setTool('add'); break;
+      case 'tool-convert': setTool('convert'); break;
+      case 'tool-delete': setTool('delete'); break;
       case 'tool-erase': setTool('erase'); break;
       case 'shape-rect': setShape('rect'); setTool('shape'); break;
       case 'shape-ellipse': setShape('ellipse'); setTool('shape'); break;
@@ -462,6 +540,7 @@
     state.active = null;
     gesture = null;
     hover = null;
+    state.tracePreview = null;
   }
 
   function ensurePicked() {
@@ -595,7 +674,12 @@
     saveTimer = 0;
     try {
       localStorage.setItem(PROJECT_KEY, Model.serializeFont(state.font));
-      localStorage.setItem(UI_KEY, JSON.stringify({ picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab, zoom: state.zoom }));
+      const t = state.trace;
+      localStorage.setItem(UI_KEY, JSON.stringify({
+        picked: state.picked, tool: state.tool, shape: state.shape, tab: state.tab, zoom: state.zoom,
+        gridCols: state.gridCols,
+        trace: { preset: t.preset, threshold: t.threshold, paths: t.paths, corners: t.corners, noise: t.noise, snap: t.snap, preview: t.preview }
+      }));
     } catch (err) {
       /* storage is off: the app still works in memory */
     }
@@ -615,6 +699,16 @@
         if (SHAPES.indexOf(ui.shape) >= 0) state.shape = ui.shape;
         if (TABS.indexOf(ui.tab) >= 0) state.tab = ui.tab;
         if (Number.isFinite(ui.zoom)) state.zoom = View.clampZoom(ui.zoom);
+        if (Number.isFinite(ui.gridCols)) state.gridCols = clamp(Math.round(ui.gridCols), GRID_COLS.min, GRID_COLS.max);
+        if (ui.trace && typeof ui.trace === 'object') {
+          const s = Trace.settings(ui.trace);
+          const ids = Trace.PRESETS.map(function (p) { return p.id; }).concat(['custom']);
+          state.trace = {
+            preset: ids.indexOf(ui.trace.preset) >= 0 ? ui.trace.preset : 'default',
+            threshold: s.threshold, paths: s.paths, corners: s.corners, noise: Math.max(1, s.noise), snap: s.snap,
+            preview: ui.trace.preview !== false
+          };
+        }
       }
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
@@ -657,6 +751,8 @@
     state.source = null;
     state.srcCps = null;
     state.working = {};
+    state.guides = {};
+    state.tracePreview = null;
     state.picked = 65;
     state.zoom = 1;
     pan = { x: 0, y: 0 };
@@ -696,6 +792,8 @@
       state.source = null;
       state.srcCps = null;
       state.working = {};
+      state.guides = {};
+      state.tracePreview = null;
       state.font = font;
       state.zoom = 1;
       pan = { x: 0, y: 0 };
@@ -904,6 +1002,120 @@
     flash('Removed overlaps: ' + out.length + (out.length === 1 ? ' shape' : ' shapes') + ' · ' + points + ' vector points (plugin polygon clipper, 0.15-unit curve tolerance).', 6000);
   }
 
+  /* Pathfinder booleans (VectorCraft): Subtract cuts the picked shape out of
+   * the others; Intersect keeps what every shape covers; Exclude keeps the
+   * areas covered by one shape only. The plugin clipper does the work. */
+  function applyBoolean(kind) {
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    if (glyph.contours.length < 2) {
+      flash('This needs two or more shapes in the glyph.');
+      return;
+    }
+    let out = null;
+    let name = '';
+    let cutter = -1;
+    try {
+      if (kind === 'subtract') {
+        cutter = state.selected ? state.selected.contour : glyph.contours.length - 1;
+        if (!glyph.contours[cutter]) cutter = glyph.contours.length - 1;
+        out = Vector.subtractShape(glyph.contours, cutter);
+        name = 'Subtract';
+      } else if (kind === 'intersect') {
+        out = Vector.intersectShapes(glyph.contours);
+        name = 'Intersect';
+      } else {
+        out = Vector.excludeShapes(glyph.contours);
+        name = 'Exclude';
+      }
+    } catch (err) {
+      flash(name + ' failed: ' + (err && err.message ? err.message : 'unknown error') + '.', 7000);
+      return;
+    }
+    if (out === null) {
+      flash('Pick a point on the shape to subtract first.');
+      return;
+    }
+    if (!out.length) {
+      flash(name + ' found no shape left.');
+      return;
+    }
+    mutate(function () { glyph.contours = out; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    const points = out.reduce(function (n, c) { return n + c.length; }, 0);
+    flash(name + ': ' + out.length + (out.length === 1 ? ' shape' : ' shapes') + ' · ' + points + ' vector points (plugin polygon clipper, 0.15-unit curve tolerance).', 6000);
+  }
+
+  function subtractShape() { applyBoolean('subtract'); }
+  function intersectShapes() { applyBoolean('intersect'); }
+  function excludeShapes() { applyBoolean('exclude'); }
+
+  /* Simplify (VectorCraft Object › Path › Simplify): fewer points, same shape.
+   * Tolerance is 2 units at 1000 units per em (upm / 500). */
+  function simplifyOutline() {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to simplify.');
+      return;
+    }
+    const tol = Math.max(1, Math.round((state.font.unitsPerEm || 1000) / 500));
+    const before = Curve.countNodes(glyph.contours);
+    const out = glyph.contours
+      .map(function (c) { return Curve.simplify(c, tol); })
+      .filter(function (c) { return c && c.length >= 2; });
+    if (!out.length) {
+      flash('Simplify left no outline.');
+      return;
+    }
+    const after = Curve.countNodes(out);
+    mutate(function () { glyph.contours = out; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash(before.nodes === after.nodes
+      ? 'These outlines are already simple: ' + after.nodes + ' points (tolerance ' + tol + ' units).'
+      : 'Simplified outlines: ' + before.nodes + ' → ' + after.nodes + ' points (' + after.anchors + ' smooth points, tolerance ' + tol + ' units).', 6000);
+  }
+
+  /* Reflect (Flip H / Flip V) and Rotate 90°, the VectorCraft transform tools. */
+  function flipGlyph(axis) {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to flip.');
+      return;
+    }
+    const b = Model.glyphBounds(glyph);
+    mutate(function () {
+      glyph.contours = axis === 'h'
+        ? Curve.flipX(glyph.contours, glyph.advance / 2)
+        : Curve.flipY(glyph.contours, (b.yMin + b.yMax) / 2);
+    });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash(axis === 'h'
+      ? 'Flipped left to right in the advance width (' + glyph.advance + ' units).'
+      : 'Flipped top to bottom.', 4000);
+  }
+
+  function rotateGlyph() {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to rotate.');
+      return;
+    }
+    const b = Model.glyphBounds(glyph);
+    const cx = (b.xMin + b.xMax) / 2;
+    const cy = (b.yMin + b.yMax) / 2;
+    mutate(function () { glyph.contours = Curve.rotateQuarter(glyph.contours, 1, cx, cy); });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Turned the outlines a quarter turn clockwise around their centre.', 4000);
+  }
+
   // ---- left panel: tabs, search, character grid, Craft Fonts ----
 
   function setTab(name) {
@@ -1052,6 +1264,7 @@
     if (state.picked === cp) return;
     leavePen();
     state.selected = null;
+    state.tracePreview = null;
     state.picked = cp;
     pan = { x: 0, y: 0 };
     refresh();
@@ -1061,6 +1274,7 @@
   function renderGrid() {
     const host = $('glyph-grid');
     host.textContent = '';
+    host.style.setProperty('--cell-cols', String(state.gridCols));
     for (const group of gridGroups()) {
       const wrap = document.createElement('section');
       wrap.className = 'glyph-group';
@@ -1083,7 +1297,16 @@
         btn.setAttribute('aria-pressed', cp === state.picked ? 'true' : 'false');
         if (cp === state.picked) btn.classList.add('picked');
         btn.textContent = cellChar(cp);
+        btn.title += ' · double-click copies the character · right-click copies more';
         btn.addEventListener('click', function () { pickCharacter(cp); });
+        btn.addEventListener('dblclick', function () { copyCell(cp, 'character'); });
+        btn.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); copyCell(cp, 'character'); }
+        });
+        btn.addEventListener('contextmenu', function (e) {
+          e.preventDefault();
+          openCellMenu(cp, e.clientX || (btn.getBoundingClientRect().left + 8), e.clientY || (btn.getBoundingClientRect().bottom + 4));
+        });
         grid.appendChild(btn);
       }
       wrap.appendChild(grid);
@@ -1104,6 +1327,464 @@
         renderGrid();
       });
       host.appendChild(more);
+    }
+  }
+
+  // ---- copy from the character grid (ABDCraft Glyphs tab) ----
+
+  function charText(cp) {
+    try { return String.fromCodePoint(cp); } catch (err) { return ''; }
+  }
+
+  function entityFor(cp) {
+    const name = NAMED_ENTITIES[cp];
+    return name ? '&' + name + ';' : '&#x' + cp.toString(16).toUpperCase() + ';';
+  }
+
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  function copyText(text, what) {
+    const done = function () { flash('Copied ' + what + ': ' + text, 2600); };
+    const fallback = function () {
+      if (legacyCopy(text)) done();
+      else flash('Could not copy ' + what + ' to the clipboard.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  function copyCell(cp, what) {
+    if (what === 'character') copyText(charText(cp), 'character');
+    else if (what === 'code') copyText(codeLabel(cp), 'code point');
+    else if (what === 'entity') copyText(entityFor(cp), 'HTML entity');
+    else copyText(Model.glyphName(cp), 'glyph name');
+  }
+
+  function closeCellMenu() {
+    const menu = $('cell-menu');
+    if (menu) menu.hidden = true;
+    cellMenuCp = null;
+  }
+
+  function openCellMenu(cp, clientX, clientY) {
+    const menu = $('cell-menu');
+    if (!menu) return;
+    menu.textContent = '';
+    cellMenuCp = cp;
+    const head = document.createElement('div');
+    head.className = 'hint';
+    head.style.padding = '4px 9px 5px';
+    head.textContent = Model.glyphName(cp) + ' · ' + codeLabel(cp);
+    menu.appendChild(head);
+    [
+      ['character', 'Copy Character', charText(cp)],
+      ['code', 'Copy Code Point', codeLabel(cp)],
+      ['entity', 'Copy HTML Entity', entityFor(cp)],
+      ['name', 'Copy Glyph Name', Model.glyphName(cp)]
+    ].forEach(function (row) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ctx-item';
+      btn.setAttribute('role', 'menuitem');
+      btn.dataset.copy = row[0];
+      btn.textContent = row[1];
+      btn.title = row[2];
+      btn.addEventListener('click', function () {
+        closeCellMenu();
+        copyCell(cp, row[0]);
+      });
+      menu.appendChild(btn);
+    });
+    menu.hidden = false;
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(6, Math.min(clientX, window.innerWidth - rect.width - 6)) + 'px';
+    menu.style.top = Math.max(6, Math.min(clientY, window.innerHeight - rect.height - 6)) + 'px';
+  }
+
+  // ---- picture guide and Image Trace (VectorCraft Place + Image Trace) ----
+
+  /* Where the picture sits in font units: fitted across the advance width
+   * and from the baseline to the cap height, centred, aspect kept. */
+  function placementFor(glyph, guide) {
+    const font = state.font;
+    const img = guide || state.guides[state.picked];
+    const upm = font.unitsPerEm || 1000;
+    const adv = Math.max(1, glyph ? glyph.advance : Model.DEFAULT_ADVANCE);
+    const cap = Math.max(1, font.capHeight || Math.round(upm * 0.7));
+    const w = img && img.canvas ? img.canvas.width : 1;
+    const h = img && img.canvas ? img.canvas.height : 1;
+    const k = Math.min(adv / w, cap / h);
+    const pw = w * k;
+    const ph = h * k;
+    return { x: (adv - pw) / 2, y: (cap - ph) / 2, width: pw, height: ph };
+  }
+
+  function importPictureFile(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const nameOk = /\.[a-z0-9]+$/i.test(file.name || '') && /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name || '');
+    if (!/^image\//.test(file.type || '') && !nameOk) {
+      flash('Choose a picture file (PNG, JPG, WebP, GIF, SVG or BMP).');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) {
+        URL.revokeObjectURL(url);
+        flash('That picture is empty.');
+        return;
+      }
+      const k = Math.min(1, PICTURE_MAX / Math.max(w, h));
+      const work = document.createElement('canvas');
+      work.width = Math.max(1, Math.round(w * k));
+      work.height = Math.max(1, Math.round(h * k));
+      const cctx = work.getContext('2d', { willReadFrequently: true });
+      cctx.fillStyle = '#ffffff';
+      cctx.fillRect(0, 0, work.width, work.height);
+      cctx.drawImage(img, 0, 0, work.width, work.height);
+      URL.revokeObjectURL(url);
+      state.guides[state.picked] = { canvas: work, name: file.name || 'picture', width: work.width, height: work.height };
+      state.tracePreview = null;
+      updatePictureBlock();
+      drawGlyphCanvas();
+      flash('Picture ' + (file.name || '') + ' is a guide for ' + charText(state.picked) + ' (' + work.width + '×' + work.height + ' working size). Use Trace to turn it into outlines.', 6000);
+      scheduleTracePreview();
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      flash('Could not read that picture.');
+    };
+    img.src = url;
+  }
+
+  function removePicture() {
+    if (!state.guides[state.picked]) return;
+    delete state.guides[state.picked];
+    state.tracePreview = null;
+    updatePictureBlock();
+    drawGlyphCanvas();
+    flash('Removed the picture from this character.');
+  }
+
+  function runTrace() {
+    const guide = state.guides[state.picked];
+    const glyph = currentGlyph();
+    if (!guide || !glyph) return null;
+    const cctx = guide.canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = cctx.getImageData(0, 0, guide.canvas.width, guide.canvas.height);
+    return Trace.trace(pixels, placementFor(glyph, guide), state.trace);
+  }
+
+  function sameContours(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const ca = a[i];
+      const cb = b[i];
+      if (!ca || !cb || ca.length !== cb.length) return false;
+      for (let j = 0; j < ca.length; j++) {
+        if (ca[j].x !== cb[j].x || ca[j].y !== cb[j].y || ca[j].on !== cb[j].on) return false;
+      }
+    }
+    return true;
+  }
+
+  function updateTraceCounts(result) {
+    const line = $('trace-counts');
+    if (!line) return;
+    if (!state.guides[state.picked]) { line.textContent = 'Import a picture to trace.'; return; }
+    if (!result) { line.textContent = ''; return; }
+    line.textContent = 'Paths ' + result.paths + ' · Anchors ' + result.anchors + '.';
+  }
+
+  function tracePreviewNow() {
+    if (!state.guides[state.picked] || !state.trace.preview) {
+      state.tracePreview = null;
+      updateTraceCounts(null);
+      drawGlyphCanvas();
+      return;
+    }
+    let result = null;
+    try { result = runTrace(); } catch (err) { result = null; }
+    const glyph = currentGlyph();
+    const same = !!(result && glyph && sameContours(glyph.contours, result.contours));
+    state.tracePreview = result && result.paths && !same ? { cp: state.picked, contours: result.contours } : null;
+    updateTraceCounts(result);
+    drawGlyphCanvas();
+  }
+
+  function scheduleTracePreview() {
+    clearTimeout(traceTimer);
+    traceTimer = setTimeout(function () { traceTimer = 0; tracePreviewNow(); }, 140);
+  }
+
+  function traceNow() {
+    if (!state.guides[state.picked]) {
+      flash('Import a picture first: Picture and Image Trace › Import picture…');
+      return;
+    }
+    const glyph = editableGlyph();
+    if (!glyph) return;
+    let result = null;
+    try { result = runTrace(); } catch (err) {
+      flash('Trace failed: ' + (err && err.message ? err.message : 'unknown error') + '.', 7000);
+      return;
+    }
+    updateTraceCounts(result);
+    if (!result || !result.contours.length) {
+      flash('The trace found no dark areas. Change the threshold or the picture.');
+      return;
+    }
+    mutate(function () { glyph.contours = result.contours; });
+    state.selected = null;
+    state.active = null;
+    state.tracePreview = null;
+    afterChange();
+    flash('Traced ' + result.paths + (result.paths === 1 ? ' path' : ' paths') + ' · ' + result.anchors + ' anchors for ' + charText(state.picked) + '. Trace replaces the outlines; Undo brings them back.', 7000);
+  }
+
+  function syncTraceInputs() {
+    const t = state.trace;
+    const set = function (id, value) { const el = $(id); if (el && el.value !== String(value)) el.value = String(value); };
+    set('trace-preset', t.preset);
+    set('trace-threshold', t.threshold); $('trace-threshold-out').textContent = String(t.threshold);
+    set('trace-paths', t.paths); $('trace-paths-out').textContent = String(t.paths);
+    set('trace-corners', t.corners); $('trace-corners-out').textContent = String(t.corners);
+    set('trace-noise', t.noise); $('trace-noise-out').textContent = String(t.noise);
+    $('trace-snap').checked = !!t.snap;
+    $('trace-preview').checked = !!t.preview;
+  }
+
+  function updatePictureBlock() {
+    const guide = state.guides[state.picked];
+    const line = $('picture-line');
+    if (line) {
+      line.textContent = guide
+        ? 'Picture ' + guide.name + ' (' + guide.width + '×' + guide.height + '). It is a guide, never part of the font.'
+        : 'No picture in this character. Import a picture to trace over it; the picture is a guide, never part of the font.';
+    }
+    const btn = $('trace-btn');
+    if (btn) btn.disabled = !guide || state.busy;
+    const rm = $('picture-remove-btn');
+    if (rm) rm.disabled = !guide;
+    syncTraceInputs();
+    if (!guide) updateTraceCounts(null);
+  }
+
+  function traceSettingChanged(key, value) {
+    state.trace[key] = value;
+    const p = Trace.PRESETS.find(function (x) { return x.id === state.trace.preset; });
+    if (p) {
+      const base = Trace.presetSettings(p.id);
+      const same = base.threshold === state.trace.threshold && base.paths === state.trace.paths &&
+        base.corners === state.trace.corners && base.noise === state.trace.noise && base.snap === !!state.trace.snap;
+      if (!same) state.trace.preset = 'custom';
+    }
+    syncTraceInputs();
+    scheduleSave();
+    scheduleTracePreview();
+  }
+
+  // ---- Preview dialog: Tester, Waterfall and Compare (ABDCraft Test tab + Compare) ----
+
+  function defaultSample() {
+    return glyphHasOutline(state.picked) ? charText(state.picked) : 'Handgloves';
+  }
+
+  function setPreviewStatus(text) {
+    const el = $('pv-status');
+    if (el) el.textContent = text;
+  }
+
+  function setPreviewTab(name) {
+    if (['tester', 'waterfall', 'compare'].indexOf(name) < 0) name = 'tester';
+    preview.tab = name;
+    document.querySelectorAll('[data-pv-tab]').forEach(function (btn) {
+      const on = btn.dataset.pvTab === name;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      const pane = $('pv-pane-' + btn.dataset.pvTab);
+      if (pane) pane.hidden = !on;
+    });
+  }
+
+  function openPreview() {
+    openDialog('preview-dialog');
+    if (preview.text === null) preview.text = defaultSample();
+    $('pv-sample').value = preview.text;
+    $('pv-size').value = String(preview.size);
+    $('pv-size-out').textContent = preview.size + ' pt';
+    $('pv-align').value = preview.align;
+    $('pv-guides').checked = preview.guides;
+    setPreviewTab(preview.tab);
+    ensurePreviewFont();
+  }
+
+  /* Guide line positions inside one line of text, in CSS pixels from the
+   * top of the line box: line-height 1.4, ascent and descent from the
+   * project's metrics. */
+  function guidePositions(size) {
+    const font = state.font;
+    const upm = font.unitsPerEm || 1000;
+    const em = size;
+    const lineH = em * 1.4;
+    const asc = Math.max(0, font.ascender || 0) / upm;
+    const desc = Math.max(0, -(font.descender || 0)) / upm;
+    const half = Math.max(0, (lineH - (asc + desc) * em) / 2);
+    const baseline = half + asc * em;
+    return {
+      baseline: baseline,
+      xHeight: baseline - ((font.xHeight || 0) / upm) * em,
+      cap: baseline - ((font.capHeight || 0) / upm) * em
+    };
+  }
+
+  function applyGuides(host, size, on) {
+    if (!host) return;
+    host.querySelectorAll('.pv-guide').forEach(function (el) { el.remove(); });
+    if (!on) return;
+    const g = guidePositions(size);
+    [['Cap height', g.cap], ['x-height', g.xHeight], ['Baseline', g.baseline]].forEach(function (row) {
+      const line = document.createElement('div');
+      line.className = 'pv-guide';
+      line.setAttribute('data-label', row[0]);
+      line.style.top = Math.round(row[1]) + 'px';
+      host.appendChild(line);
+    });
+  }
+
+  function renderPreview() {
+    const familyCss = preview.family ? '"' + preview.family + '", serif' : 'Georgia, serif';
+    const text = preview.text || '';
+    const sample = $('pv-sample');
+    if (sample && sample.value !== text) sample.value = text;
+
+    // Tester: the sample you type, at one size and alignment.
+    const test = $('pv-test-sample');
+    if (test) {
+      test.textContent = text;
+      test.style.fontFamily = familyCss;
+      test.style.fontSize = preview.size + 'px';
+      test.style.textAlign = preview.align;
+      applyGuides(test, preview.size, preview.guides);
+    }
+
+    // Waterfall: the sample at the ladder of sizes 8 to 120 pt.
+    const wf = $('pv-waterfall');
+    if (wf) {
+      wf.textContent = '';
+      LADDER.forEach(function (size) {
+        const row = document.createElement('div');
+        row.className = 'pv-wf-row';
+        const cap = document.createElement('span');
+        cap.className = 'pv-wf-size';
+        cap.textContent = size + ' pt';
+        row.appendChild(cap);
+        const line = document.createElement('div');
+        line.className = 'pv-wf-line';
+        line.style.fontFamily = familyCss;
+        line.style.fontSize = size + 'px';
+        line.textContent = text;
+        row.appendChild(line);
+        wf.appendChild(row);
+      });
+    }
+
+    // Compare: this font against its source font, side by side, with guides.
+    const hasSource = !!(preview.sourceFamily && state.source);
+    const compare = $('pv-compare');
+    const note = $('pv-compare-note');
+    if (compare && note) {
+      compare.classList.toggle('single', !hasSource);
+      const bCol = $('pv-compare-b-col');
+      if (bCol) bCol.hidden = !hasSource;
+      note.textContent = hasSource
+        ? 'This font against its source font (' + ((state.font.source && state.font.source.file) || 'imported font') + '). Guides show the baseline, x-height and cap height of this project.'
+        : 'Compare needs a second font. Use Import font… to open a .ttf or .otf font, then Compare puts this font against it.';
+      const a = $('pv-compare-a');
+      if (a) {
+        a.textContent = text;
+        a.style.fontFamily = familyCss;
+        a.style.fontSize = '36px';
+        applyGuides(a, 36, preview.guides);
+      }
+      const b = $('pv-compare-b');
+      if (b) {
+        b.textContent = text;
+        b.style.fontFamily = hasSource ? '"' + preview.sourceFamily + '", serif' : familyCss;
+        b.style.fontSize = '36px';
+        applyGuides(b, 36, preview.guides);
+      }
+    }
+  }
+
+  function previewKey() {
+    return Model.serializeFont(state.font) + '|' + (state.source ? state.source.key : '') + '|' + state.font.family;
+  }
+
+  async function ensurePreviewFont() {
+    if (preview.loading) return;
+    const key = previewKey();
+    if (key === preview.key && preview.family) { renderPreview(); return; }
+    preview.loading = true;
+    setPreviewStatus('Preparing the font from this project…');
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      if (typeof FontFace === 'undefined' || !document.fonts) throw new Error('this browser has no FontFace');
+      const bytes = TTF.buildTTF(state.font, { source: state.source || undefined });
+      preview.counter += 1;
+      const family = 'FontCraftPreview' + preview.counter;
+      const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      const face = new FontFace(family, copy);
+      await face.load();
+      document.fonts.add(face);
+      if (preview.face) { try { document.fonts.delete(preview.face); } catch (err) { /* old face */ } }
+      preview.face = face;
+      preview.family = family;
+
+      // The source font for Compare, from the copy kept in this browser.
+      preview.sourceFace = null;
+      preview.sourceFamily = '';
+      if (state.source && state.font.source && state.font.source.key) {
+        try {
+          const data = await sourceGet(state.font.source.key);
+          if (data) {
+            const raw = data instanceof Uint8Array ? data : new Uint8Array(data);
+            const srcFamily = 'FontCraftSource' + preview.counter;
+            const srcFace = new FontFace(srcFamily, raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+            await srcFace.load();
+            document.fonts.add(srcFace);
+            preview.sourceFace = srcFace;
+            preview.sourceFamily = srcFamily;
+          }
+        } catch (err) { /* Compare shows the note instead */ }
+      }
+      preview.key = key;
+      preview.loading = false;
+      setPreviewStatus('Preview font ready: ' + bytes.length.toLocaleString('en-US') + ' bytes written from this project.');
+      renderPreview();
+    } catch (err) {
+      preview.loading = false;
+      preview.face = null;
+      preview.family = '';
+      preview.key = '';
+      setPreviewStatus('The preview font could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.');
+      renderPreview();
     }
   }
 
@@ -1345,6 +2026,33 @@
       ctx.restore();
     }
 
+    // The guide picture of this character (never part of the font).
+    const guide = state.guides[state.picked];
+    if (guide && guide.canvas && glyph) {
+      const place = placementFor(glyph, guide);
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(guide.canvas, X(place.x), Y(place.y + place.height), place.width * scale, place.height * scale);
+      ctx.restore();
+    }
+
+    // Image Trace preview: the traced outlines, dashed in the accent colour.
+    if (state.tracePreview && state.tracePreview.cp === state.picked) {
+      ctx.save();
+      ctx.beginPath();
+      for (const nodes of state.tracePreview.contours) traceContour(ctx, nodes, map);
+      ctx.fillStyle = col.accent;
+      ctx.globalAlpha = 0.14;
+      ctx.fill('nonzero');
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = col.accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // The outlines of the glyph.
     if (glyph && glyph.contours.length) {
       ctx.save();
@@ -1378,7 +2086,7 @@
 
     // Pen previews: the closing hint, the next segment and a pulled handle.
     ctx.setLineDash([]);
-    if (state.tool === 'pen' && state.active != null && glyph) {
+    if ((state.tool === 'pen' || state.tool === 'curve') && state.active != null && glyph) {
       const contour = glyph.contours[state.active];
       if (contour && contour.length) {
         const first = contour[0];
@@ -1437,6 +2145,40 @@
       }
     }
 
+    // Handle lines: an off-curve control joins its on-curve neighbours.
+    if (glyph) {
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = col.accent;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1;
+      for (let c = 0; c < glyph.contours.length; c++) {
+        const nodes = glyph.contours[c];
+        const n = nodes.length;
+        for (let i = 0; i < n; i++) {
+          if (nodes[i].on) continue;
+          const p = map(nodes[i].x, nodes[i].y);
+          const prev = nodes[(i - 1 + n) % n];
+          const next = nodes[(i + 1) % n];
+          if (prev && prev.on) {
+            const q = map(prev.x, prev.y);
+            ctx.beginPath();
+            ctx.moveTo(q.x, q.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+          if (next && next.on) {
+            const q = map(next.x, next.y);
+            ctx.beginPath();
+            ctx.moveTo(q.x, q.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     // Points of every outline.
     if (glyph) {
       for (let c = 0; c < glyph.contours.length; c++) {
@@ -1473,6 +2215,10 @@
       hint = state.active == null
         ? 'Pen: click to add a point. Drag to pull a curve handle. Click the first point to close.'
         : 'Click the first point to close · Enter closes · Esc drops this shape.';
+    } else if (state.tool === 'curve') {
+      hint = state.active == null
+        ? 'Curve: click to place a smooth point. Click the first point to close.'
+        : 'Click the first point to close · Enter closes · Esc drops this shape.';
     }
     if (hint) {
       ctx.fillStyle = col.muted;
@@ -1488,7 +2234,7 @@
   // ---- tools ----
 
   function leavePen() {
-    if (state.tool !== 'pen' || state.active == null) return;
+    if ((state.tool !== 'pen' && state.tool !== 'curve') || state.active == null) return;
     const glyph = currentGlyph();
     if (glyph && glyph.contours[state.active] && glyph.contours[state.active].length < 2) {
       mutate(function () { glyph.contours.splice(state.active, 1); });
@@ -1596,6 +2342,124 @@
       capturePointer(canvas, e);
       updateStatusNow();
       drawGlyphCanvas();
+      return;
+    }
+
+    if (state.tool === 'curve') {
+      if (state.active != null) {
+        const contour = glyph.contours[state.active];
+        if (!contour) {
+          state.active = null;
+        } else if (contour.length >= 2) {
+          const firstOn = contour.find(function (n) { return n.on; }) || contour[0];
+          const fp = mapUnit(firstOn.x, firstOn.y);
+          if (Math.hypot(pt.px - fp.x, pt.py - fp.y) <= CLOSE_HIT_PX) {
+            state.active = null;
+            state.selected = null;
+            hover = null;
+            refresh();
+            scheduleSave();
+            return;
+          }
+        }
+      }
+      const before = Model.serializeFont(state.font);
+      if (state.active == null) {
+        if (glyph.contours.length >= Model.LIMITS.contours) {
+          flash('This glyph already has the most shapes it can hold.');
+          return;
+        }
+        glyph.contours.push([]);
+        state.active = glyph.contours.length - 1;
+      }
+      const contour = glyph.contours[state.active];
+      const anchors = contour.filter(function (n) { return n.on; }).map(function (n) { return { x: n.x, y: n.y }; });
+      if (anchors.length >= Model.LIMITS.nodesPerContour) {
+        flash('This shape already has the most points it can hold.');
+        return;
+      }
+      anchors.push({ x: pt.x, y: pt.y });
+      const next = Curve.smoothContour(anchors);
+      if (next.length > Model.LIMITS.nodesPerContour) {
+        flash('This shape already has the most points it can hold.');
+        return;
+      }
+      glyph.contours[state.active] = next;
+      const added = next.findIndex(function (n) { return n.on && n.x === pt.x && n.y === pt.y; });
+      state.selected = added >= 0 ? { contour: state.active, node: added } : null;
+      hover = null;
+      if (Model.serializeFont(state.font) !== before) remember(before);
+      afterChange();
+      return;
+    }
+
+    if (state.tool === 'add') {
+      const maxDist = NODE_HIT_PX / Math.max(0.0001, view.scale);
+      let found = null;
+      for (let c = glyph.contours.length - 1; c >= 0 && !found; c--) {
+        const nml = Curve.normalize(glyph.contours[c]);
+        const near = Curve.nearestPoint(nml, pt.x, pt.y, maxDist);
+        if (near) found = { contour: c, nml: nml, near: near };
+      }
+      if (!found) return;
+      const next = Curve.addPoint(found.nml, found.near.seg, found.near.t);
+      if (next.length > Model.LIMITS.nodesPerContour) {
+        flash('This shape already has the most points it can hold.');
+        return;
+      }
+      mutate(function () { glyph.contours[found.contour] = next; });
+      let idx = 0;
+      let bestD = Infinity;
+      next.forEach(function (n, i) {
+        const d = Math.hypot(n.x - found.near.x, n.y - found.near.y);
+        if (d < bestD) { bestD = d; idx = i; }
+      });
+      state.selected = { contour: found.contour, node: idx };
+      state.active = null;
+      afterChange();
+      flash('Added a point at ' + Math.round(found.near.x) + ', ' + Math.round(found.near.y) + '.');
+      return;
+    }
+
+    if (state.tool === 'delete') {
+      const hit = hitNode(pt.px, pt.py);
+      if (!hit) return;
+      const contour = glyph.contours[hit.contour];
+      if (!contour) return;
+      const next = Curve.deletePoint(contour, hit.node);
+      mutate(function () {
+        if (next.length < 2) glyph.contours.splice(hit.contour, 1);
+        else glyph.contours[hit.contour] = next;
+      });
+      state.selected = null;
+      state.active = null;
+      afterChange();
+      flash('Removed a point.');
+      return;
+    }
+
+    if (state.tool === 'convert') {
+      const hit = hitNode(pt.px, pt.py);
+      if (!hit) return;
+      const contour = glyph.contours[hit.contour];
+      const node = contour && contour[hit.node];
+      if (!node) return;
+      if (!node.on) {
+        flash('Convert changes an on-curve point (a square). Pick a square point.');
+        return;
+      }
+      const nml = Curve.normalize(contour);
+      let idx = -1;
+      for (let i = 0; i < nml.length; i++) {
+        if (nml[i].on && nml[i].x === node.x && nml[i].y === node.y) { idx = i; break; }
+      }
+      if (idx < 0) return;
+      const res = Curve.togglePoint(nml, idx);
+      mutate(function () { glyph.contours[hit.contour] = res.nodes; });
+      state.selected = null;
+      state.active = null;
+      afterChange();
+      flash(res.kind === 'smooth' ? 'Point is smooth: two mirrored handles.' : 'Point is a corner: its handles are gone.');
       return;
     }
 
@@ -1764,8 +2628,9 @@
     mutate(function () {
       const contour = glyph.contours[sel.contour];
       if (!contour) return;
-      contour.splice(sel.node, 1);
-      if (!contour.length) glyph.contours.splice(sel.contour, 1);
+      const next = Curve.deletePoint(contour, sel.node);
+      if (next.length < 2) glyph.contours.splice(sel.contour, 1);
+      else glyph.contours[sel.contour] = next;
     });
     state.selected = null;
     if (state.active != null && !glyph.contours[state.active]) state.active = null;
@@ -1811,7 +2676,22 @@
     }
     $('insp-shapes').textContent = shapes;
     $('insp-bearings').textContent = bearings;
+    updatePathButtons(glyph);
     updateCap();
+  }
+
+  /* The outline buttons follow the picked glyph: booleans need two shapes,
+   * the rest need at least one. */
+  function updatePathButtons(glyph) {
+    const count = glyph ? glyph.contours.length : 0;
+    ['reverse-btn', 'simplify-btn', 'flip-h-btn', 'flip-v-btn', 'rotate-btn'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.disabled = count < 1;
+    });
+    ['merge-btn', 'subtract-btn', 'intersect-btn', 'exclude-btn'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.disabled = count < 2;
+    });
   }
 
   function updateSourceBlock() {
@@ -1901,8 +2781,14 @@
   function refresh() {
     renderGrid();
     updateInspector();
+    updateInspectorTrace();
     updateRibbon();
     drawGlyphCanvas();
+    scheduleTracePreview();
+  }
+
+  function updateInspectorTrace() {
+    updatePictureBlock();
   }
 
   // ---- build number ----
@@ -1936,9 +2822,94 @@
     if (file) openAnyFile(file);
   });
   $('add-char-btn').addEventListener('click', addCharacter);
+  $('import-picture-btn').addEventListener('click', function () { $('picture-file').click(); });
+  $('picture-btn').addEventListener('click', function () { $('picture-file').click(); });
+  $('picture-file').addEventListener('change', function () { importPictureFile($('picture-file')); });
+  $('picture-remove-btn').addEventListener('click', removePicture);
+  $('trace-btn').addEventListener('click', traceNow);
+  $('preview-btn').addEventListener('click', openPreview);
   $('import-font-btn').addEventListener('click', function () { $('font-file').click(); });
   $('font-file').addEventListener('change', function () { importFontFile($('font-file')); });
   $('export-ttf-btn').addEventListener('click', exportTTF);
+  $('subtract-btn').addEventListener('click', subtractShape);
+  $('intersect-btn').addEventListener('click', intersectShapes);
+  $('exclude-btn').addEventListener('click', excludeShapes);
+  $('simplify-btn').addEventListener('click', simplifyOutline);
+  $('flip-h-btn').addEventListener('click', function () { flipGlyph('h'); });
+  $('flip-v-btn').addEventListener('click', function () { flipGlyph('v'); });
+  $('rotate-btn').addEventListener('click', rotateGlyph);
+  $('cell-size').addEventListener('input', function () {
+    state.gridCols = clamp(Math.round(Number($('cell-size').value) || GRID_COLS.value), GRID_COLS.min, GRID_COLS.max);
+    renderGrid();
+    scheduleSave();
+  });
+  $('glyph-grid').addEventListener('scroll', closeCellMenu);
+
+  // Image Trace settings.
+  $('trace-preset').addEventListener('change', function () {
+    const id = $('trace-preset').value;
+    if (id === 'custom') {
+      state.trace.preset = 'custom';
+      scheduleSave();
+      return;
+    }
+    const base = Trace.presetSettings(id);
+    state.trace.preset = id;
+    state.trace.threshold = base.threshold;
+    state.trace.paths = base.paths;
+    state.trace.corners = base.corners;
+    state.trace.noise = base.noise;
+    state.trace.snap = base.snap;
+    syncTraceInputs();
+    scheduleSave();
+    scheduleTracePreview();
+  });
+  $('trace-threshold').addEventListener('input', function () {
+    traceSettingChanged('threshold', clamp(Math.round(Number($('trace-threshold').value) || 0), 0, 255));
+  });
+  $('trace-paths').addEventListener('input', function () {
+    traceSettingChanged('paths', clamp(Number($('trace-paths').value) || 0, 0, 100));
+  });
+  $('trace-corners').addEventListener('input', function () {
+    traceSettingChanged('corners', clamp(Number($('trace-corners').value) || 0, 0, 100));
+  });
+  $('trace-noise').addEventListener('input', function () {
+    traceSettingChanged('noise', clamp(Math.round(Number($('trace-noise').value) || 1), 1, 100));
+  });
+  $('trace-snap').addEventListener('change', function () {
+    traceSettingChanged('snap', $('trace-snap').checked);
+  });
+  $('trace-preview').addEventListener('change', function () {
+    state.trace.preview = $('trace-preview').checked;
+    scheduleSave();
+    tracePreviewNow();
+  });
+
+  // Preview dialog.
+  $('pv-sample').addEventListener('input', function () {
+    preview.text = $('pv-sample').value;
+    renderPreview();
+  });
+  $('pv-size').addEventListener('input', function () {
+    preview.size = clamp(Math.round(Number($('pv-size').value) || 36), 8, 120);
+    $('pv-size-out').textContent = preview.size + ' pt';
+    renderPreview();
+  });
+  $('pv-align').addEventListener('change', function () {
+    preview.align = $('pv-align').value;
+    renderPreview();
+  });
+  $('pv-guides').addEventListener('change', function () {
+    preview.guides = $('pv-guides').checked;
+    renderPreview();
+  });
+  document.querySelectorAll('[data-pv-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setPreviewTab(btn.dataset.pvTab); });
+  });
+  $('pv-close').addEventListener('click', function () {
+    const dlg = $('preview-dialog');
+    if (dlg && dlg.open) dlg.close();
+  });
   $('zoom-out').addEventListener('click', function () { zoomBy(-1); });
   $('zoom-in').addEventListener('click', function () { zoomBy(1); });
   $('zoom-pct').addEventListener('click', fitView);
@@ -1996,6 +2967,7 @@
   // Click outside the menu bar closes any open menu.
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest && !e.target.closest('#menubar')) closeMenus();
+    if (e.target && e.target.closest && !e.target.closest('#cell-menu')) closeCellMenu();
   });
 
   $('insp-advance').addEventListener('focus', function () { editBefore = Model.serializeFont(state.font); });
@@ -2055,7 +3027,7 @@
     const mod = e.ctrlKey || e.metaKey;
     const key = (e.key || '').toLowerCase();
     const dialogOpen = !!document.querySelector('dialog[open]');
-    if (e.key === 'Escape') closeMenus();
+    if (e.key === 'Escape') { closeMenus(); closeCellMenu(); }
     if (mod && key === 'z' && !typing) {
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
@@ -2110,8 +3082,11 @@
     if (key === 'f') { fitView(); return; }
     if (key === 'v') setTool('select');
     else if (key === 'p') setTool('pen');
+    else if (key === 'c') setTool(e.shiftKey ? 'convert' : 'curve');
     else if (key === 'u') setTool('shape');
     else if (key === 'e') setTool('erase');
+    else if (e.key === '+') setTool('add');
+    else if (e.key === '-' || e.key === '_') setTool('delete');
     else if (key === 'enter') closeActiveContour();
     else if (key === 'escape') {
       if (state.active != null) cancelActiveContour();
@@ -2153,6 +3128,7 @@
 
   buildMenubar();
   loadSaved();
+  $('cell-size').value = String(state.gridCols);
   setTab(state.tab);
   renderCraftPanel();
   refresh();

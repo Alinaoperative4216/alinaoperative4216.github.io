@@ -144,15 +144,38 @@
     return pts;
   }
 
+  function clipApi() {
+    const clip = getClip();
+    if (!clip) throw new Error('The polygon clipper (craft-polyclip.js) is not loaded.');
+    return clip;
+  }
+
+  function toleranceOf(options) {
+    const opt = options && typeof options === 'object' ? options : {};
+    return opt.tolerance === undefined ? DEFAULT_TOLERANCE : opt.tolerance;
+  }
+
+  /* A clipper result (multipolygon) -> contour nodes: each polygon's first
+   * ring is an outer shape (clockwise), the rest are holes. */
+  function resultToContours(result) {
+    const out = [];
+    for (const poly of result || []) {
+      if (!Array.isArray(poly) || !poly.length) continue;
+      for (let r = 0; r < poly.length; r++) {
+        const nodes = ringToNodes(poly[r], r === 0);
+        if (nodes) out.push(nodes);
+      }
+    }
+    return out;
+  }
+
   /* Merge all contours of a glyph into non-overlapping outlines with the
    * plugin's polygon clipper. Clockwise (negative area) contours are outer
    * shapes, counter-clockwise contours are holes, as TrueType fills them.
    * Returns [] when nothing is left. */
   function removeOverlap(contours, options) {
-    const clip = getClip();
-    if (!clip) throw new Error('The polygon clipper (craft-polyclip.js) is not loaded.');
-    const opt = options && typeof options === 'object' ? options : {};
-    const tol = opt.tolerance === undefined ? DEFAULT_TOLERANCE : opt.tolerance;
+    const clip = clipApi();
+    const tol = toleranceOf(options);
     const outers = [];
     const holes = [];
     for (const nodes of contours || []) {
@@ -171,15 +194,52 @@
       const holeMulti = clip.union(toMulti(holes));
       result = clip.difference(result, holeMulti);
     }
-    const out = [];
-    for (const poly of result || []) {
-      if (!Array.isArray(poly) || !poly.length) continue;
-      for (let r = 0; r < poly.length; r++) {
-        const nodes = ringToNodes(poly[r], r === 0);
-        if (nodes) out.push(nodes);
-      }
+    return resultToContours(result);
+  }
+
+  /* Each contour as its own polygon (one ring), for the Pathfinder tools. */
+  function shapesOf(contours, tol) {
+    const shapes = [];
+    for (const nodes of contours || []) {
+      const ring = flattenContour(nodes, tol);
+      if (ring.length >= 3) shapes.push([ring]);
     }
-    return out;
+    return shapes;
+  }
+
+  /* Pathfinder Subtract (VectorCraft): cut the picked contour (`index`) out
+   * of all the other contours. Returns null for a bad index. */
+  function subtractShape(contours, index, options) {
+    const clip = clipApi();
+    const tol = toleranceOf(options);
+    if (!Array.isArray(contours) || contours.length < 2) return null;
+    if (!Number.isInteger(index) || index < 0 || index >= contours.length) return null;
+    const others = contours.filter(function (_, i) { return i !== index; });
+    const base = shapesOf(others, tol);
+    const cutter = flattenContour(contours[index], tol);
+    if (!base.length || cutter.length < 3) return [];
+    const result = clip.difference(clip.union(base), [[cutter]]);
+    return resultToContours(result);
+  }
+
+  /* Pathfinder Intersect: the area every contour covers. */
+  function intersectShapes(contours, options) {
+    const clip = clipApi();
+    const shapes = shapesOf(contours, toleranceOf(options));
+    if (!shapes.length) return [];
+    let result = shapes[0];
+    for (let i = 1; i < shapes.length; i++) result = clip.intersection(result, shapes[i]);
+    return resultToContours(result);
+  }
+
+  /* Pathfinder Exclude: the areas covered by an odd number of contours. */
+  function excludeShapes(contours, options) {
+    const clip = clipApi();
+    const shapes = shapesOf(contours, toleranceOf(options));
+    if (!shapes.length) return [];
+    let result = shapes[0];
+    for (let i = 1; i < shapes.length; i++) result = clip.xor(result, shapes[i]);
+    return resultToContours(result);
   }
 
   return {
@@ -187,6 +247,9 @@
     flattenContour: flattenContour,
     signedArea: signedArea,
     ringToNodes: ringToNodes,
-    removeOverlap: removeOverlap
+    removeOverlap: removeOverlap,
+    subtractShape: subtractShape,
+    intersectShapes: intersectShapes,
+    excludeShapes: excludeShapes
   };
 });
