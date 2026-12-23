@@ -3,6 +3,9 @@
 FontCraft is an offline font studio that runs in the browser: draw glyphs,
 import `.ttf`/`.otf` fonts, set spacing and kerning, preview, and export
 `.ttf`, `.woff` and `.woff2` (or send the font to the Craft Fonts store).
+The **Library…** dialog browses the FontLib fonts and emoji packs (from the
+FontCraft app for Android, `RipperHybrid/FontCraft`) and imports fonts; it
+needs a network link, so it loads only when the user opens it.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -26,9 +29,11 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 ## Rules
 
 - `index.html` must open offline by double-click (`file://`): classic scripts
-  only, no ES modules, no network calls. The only fetch is `./build.json` in
-  `loadBuild()`; it fails silently on `file://`, so keep the static fallback
-  values in the HTML (`#build-rev`, `#status-build`, `#about-build`) in step.
+  only, no ES modules, no network calls on load. The only fetch at load is
+  `./build.json` in `loadBuild()`; it fails silently on `file://`, so keep the
+  static fallback values in the HTML (`#build-rev`, `#status-build`,
+  `#about-build`) in step. The font library (`js/fontlib.js`) and the Craft
+  Fonts import fetch only after the user opens the library or clicks Import.
 - Keep `build.json`, `VERSION`, `docs/` and the `?v=` marks in `index.html` in
   step. Bump the `?v=` mark of a script or stylesheet when it changes.
 - One user action = one undo step. Export, save and the Send dialog never
@@ -42,8 +47,8 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 ## Check
 
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
-             js/craft-fonts.js js/view.js js/woff.js js/spacing.js js/zip.js \
-             js/starter.js js/send.js js/app.js; do node --check "$f"; done
+             js/craft-fonts.js js/fontlib.js js/view.js js/woff.js js/spacing.js \
+             js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
 
 `npm test` runs `node --test` (see `docs/HANDOFF.md` for the test count).
@@ -54,6 +59,7 @@ try the flow; in your report say what you checked and what you did not.
 
 - localStorage `fontcraft.project.v1` — the open project (`serializeFont` JSON)
 - localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, trace`)
+- localStorage `fontcraft.library.v1` — library source: `{ source: 'auto' | 'custom', url }`
 - IndexedDB `fontcraft` → object store `sources` — imported source font bytes
 
 ## Ship

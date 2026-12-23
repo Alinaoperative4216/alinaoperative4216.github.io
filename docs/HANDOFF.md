@@ -22,25 +22,76 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 8)
+## State of the work (Build 9)
 
-- `build.json`: app `fontcraft`, version 1, revision 9, build 8. The bottom
-  bar reads `Build <build>` (8); the badge reads `v1 · 9`. `#build-rev` has a
-  static fallback (` · 9`), so the revision also shows on `file://`.
-- Tests: 111, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 10, build 9. The bottom
+  bar reads `Build <build>` (9); the badge reads `v1 · 10`. `#build-rev` has
+  a static fallback (` · 10`), so the revision also shows on `file://`.
+- Tests: 131, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
   `ttf` 14, `vector` 8, `curve` 10, `trace` 7, `woff` 10, `spacing` 11,
-  `zip` 5, `starter` 5, `send` 6, `view` 7.
+  `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
-  scripts, no ES modules). Only the first download of a Craft Fonts entry
-  needs a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/ttf.js`, `js/woff.js`,
-  `js/spacing.js`, `js/vendor/brotli-encode.js`, `js/app.js` at `?v=8`;
-  `js/zip.js`, `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`,
-  `js/curve.js`, `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at
-  `?v=3`.
+  scripts, no ES modules; no network calls on load). The first download of a
+  Craft Fonts entry and the **Library…** dialog need a network link.
+- Module `?v=` marks: `css/fontcraft.css`, `js/fontlib.js`, `js/app.js` at
+  `?v=9`; `js/ttf.js`, `js/woff.js`, `js/spacing.js`,
+  `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`, `js/starter.js`,
+  `js/send.js` at `?v=7`; `js/vector.js`, `js/curve.js`, `js/trace.js` at
+  `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
+- Build 9 check (real Chromium in the VM on a local server, 1280×800 and
+  600×900; `file://` offline; no page errors except the expected aborted
+  requests and the plain `build.json` fetch message):
+  - Tests: 131 pass (`test/fontlib.test.js` 20 new: parse, mirrors, sources,
+    time limit, streamed download with progress, cancel, stall, size and
+    SHA-256, error text). Node with the real FontLib: `loadLibrary` loaded 45
+    fonts and 12 emoji packs in 250 ms; Minecraft.ttf downloaded with its
+    listed size and SHA-256 and parsed with `js/sfnt.js`; `mirrors.json`
+    lists GH/RipperHybrid/FontLib, GH/ThawneRises/FontDist,
+    GL/RipperHybrid/FontLib.
+  - Library (1280×800): `#start-library` closes the start screen and opens
+    `#library-dialog`; 45 font cards (4 columns), tabs `Fonts (45)` /
+    `Emojis (12)`, `Source: RipperHybrid/FontLib`, status `Library loaded
+    from RipperHybrid/FontLib: 45 fonts and 12 emoji packs.`; all 45 preview
+    images loaded (800×450). Emojis tab: 12 cards, 12 previews. The card grid
+    scrolls (2544 px in 496 px); tabs, source row and footer (`Pick a file on
+    this computer…`, `Close`) stay in view after scrolling 900 px. Before the
+    library is opened, the page requests only its own files and `build.json`.
+  - Progress, cancel and checks (link limited to 2 MB/s): the BlobEmoji
+    download showed 1% → 4% → 7% → 9% → 11% → 14%, bar and `aria-valuenow`
+    in step, status `Downloading BlobEmoji: 17% (1.6 MB of 9.3 MB)…`, the
+    other cards' buttons disabled; `Cancel` → `Download cancelled:
+    BlobEmoji.`, flash `Download cancelled.`, button back to `Download`, no
+    file saved. A full download finished in 5.4 s and saved
+    `Blobmoji_17r1.ttf` at 9,733,936 bytes (the listed size; SHA-256
+    matched) with the colour-font note. Esc and the `Close` button during a
+    download both stopped it (`Download cancelled.`), and reopening showed
+    the card ready again.
+  - Import: Riviera `Import` → dialog closed, flash `Imported Riviera Regular
+    · 3,320 glyphs · 1000 units per em. TrueType vector nodes stay exact.`,
+    source line `Riviera.ttf · 3,320 glyphs · 1000 units per em`, bottom bar
+    `Riviera · Regular · 1000 upm`. `Pick a file on this computer…` closed the
+    dialog, opened the file chooser, and Minecraft.ttf imported as `Minecraft
+    Regular · 3,379 glyphs`. Reopening the dialog kept the loaded list (no
+    new fetch).
+  - Source: custom URL `…/RipperHybrid/FontLib/Master/fonts.json` → `Source:
+    raw.githubusercontent.com`, 45 cards, prefs `{"source":"custom","url":…}`;
+    `ftp://…` → `Enter a full library URL that starts with http:// or
+    https://.`; `https://example.com/nope.json` (CORS blocked, so the browser
+    says `network error`) → grid message `Cannot load the library from
+    example.com (network error). Use Reload to try again, or pick a font file
+    on this computer.`; `Reload` shows it again; back to Auto → FontLib loads
+    again, prefs `{"source":"auto","url":""}`.
+  - 600×900: dialog 16..584 × 24..876 (fits), 3 columns, no sideways
+    overflow, footer visible, previews loaded.
+  - Offline `file://` with every http(s) request aborted: 17 classic scripts,
+    0 modules, 0 network requests before the library is opened; Library shows
+    `Cannot load the font library. Check the network link and try again. Use
+    Reload to try again, or pick a font file on this computer.`; Close works
+    and the studio still works. (Without the block, the VM has a network link
+    and the library also loads from `file://`.)
 - Build 8 check (Cloud browser on a local server, 1280×800; real Chromium in
   the VM on `file://`; no page errors; only the harmless `build.json` fetch
   message offline):
@@ -242,7 +293,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 8)
+## What the app is (Build 9)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -367,6 +418,28 @@ Built so far:
      `<base>.ttf`, `<base>.woff2` or `<base>.zip` (the ZIP holds a folder
      `<base>/` with both fonts, `fonts.css` and `README.txt`). The page cannot
      write to the store folder or push to GitHub; the dialog says so.
+   - **Font and emoji library (Build 9, from RipperHybrid FontCraft):**
+     `js/fontlib.js` (`FontCraftLibrary`: `DEFAULT_URL`, `MIRRORS_URL`,
+     `parse`, `mirrorList`, `prefsFrom`, `prefsTo`, `customUrl`, `hostOf`,
+     `sizeText`, `sha256Hex`, `fetchJson`, `loadLibrary`, `download`,
+     `errorText`). Dialog `#library-dialog` (ribbon `#library-btn`, File menu
+     `cmd 'library'`, start screen `#start-library`): tabs `#lib-tab-fonts` /
+     `#lib-tab-emoji`, `#lib-source-note`, `#lib-reload`, `#lib-source`
+     (`auto` / `custom`), `#lib-source-url`, `#lib-apply`, `#lib-status`,
+     `#lib-grid`, `#lib-pick-local`, `#lib-close`. In `js/app.js`: `library`
+     state (prefs, data, repo, category, loading, token, error, status,
+     active), `loadLibraryPrefs` / `saveLibraryPrefs` (localStorage
+     `fontcraft.library.v1`), `loadLibraryData`, `applyLibrarySource`,
+     `libraryStart`, `libraryCard`, `renderLibrary`, `libraryPaintProgress`.
+     One download at a time (AbortController); the dialog's `close` event
+     aborts it. Font cards: **Import** → download → close → `importFontBytes`
+     (same path as a local file, source stays in IndexedDB). Emoji cards:
+     **Download** → `downloadBlob` of the `.ttf`; the dialog explains that an
+     emoji pack is a colour font and cannot be edited. Cards: preview image
+     (16:9, lazy), name, file name and size, progress bar, percent, Cancel.
+     `.lib-dialog[open]` is a flex column: `#lib-grid` scrolls
+     (`grid-auto-rows: max-content` keeps the rows at full height) and the
+     footer stays in view.
    - **Preview dialog (Build 5):** `#preview-dialog` with tabs Tester /
      Waterfall / Compare. The preview font is built synchronously with
      `TTF.buildTTF(state.font, { source })` (30 ms timeout) and loaded as
@@ -436,7 +509,10 @@ Built so far:
 
 Not built yet: transformed-`glyf` WOFF2 (export and import), loading the
 707 KB Brotli script only at the first WOFF2 use, CFF/`.otf` export (later).
-Left out of Build 5 on purpose: VectorCraft's colour and grayscale
+Android-only features of RipperHybrid/FontCraft stay in that app and are not
+in this page: system font flashing (Magisk, KernelSU, APatch), the Font +
+Emoji flash queue, the GMS font cleaner, root manager settings, the terminal,
+reboot and the update check. Left out of Build 5 on purpose: VectorCraft's colour and grayscale
 trace, gradients, strokes, live shapes, OpenType features and variable axes
 (a font glyph here is a single-colour outline); the picture guide is not
 saved in the project file.
@@ -456,25 +532,27 @@ saved in the project file.
     js/zip.js               small ZIP writer (stored entries) for the Craft Fonts package
     js/starter.js           starter sets for the start screen
     js/send.js              Craft Fonts store paths, fonts.css and README.txt for the package
+    js/fontlib.js           FontLib library (RipperHybrid/FontCraft): parse, mirrors, custom source, download with cancel and checks
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
     js/view.js              zoom and pan math (font box layout on the canvas)
-    js/app.js               the studio: tools, canvas, menus, history, storage, inspector, import/export
+    js/app.js               the studio: tools, canvas, menus, history, storage, inspector, library dialog, import/export
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
     test/model.test.js      22 tests for js/model.js
     test/sfnt.test.js       6 tests for js/sfnt.js
-    test/ttf.test.js        12 tests for js/ttf.js (incl. kern)
+    test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
     test/curve.test.js      10 tests for js/curve.js
     test/trace.test.js      7 tests for js/trace.js
-    test/woff.test.js       5 tests for js/woff.js (WOFF 1.0 and WOFF2)
-    test/spacing.test.js    6 tests for js/spacing.js
+    test/woff.test.js       10 tests for js/woff.js (WOFF/WOFF2 write and read)
+    test/spacing.test.js    11 tests for js/spacing.js (kerning, auto-spacing)
     test/zip.test.js        5 tests for js/zip.js
     test/starter.test.js    5 tests for js/starter.js
     test/send.test.js       6 tests for js/send.js
+    test/fontlib.test.js    20 tests for js/fontlib.js (parse, mirrors, sources, download, cancel, stall)
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -507,6 +585,9 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
 - `fontcraft.ui.v1` — `{ picked, tool, shape, tab, zoom, gridCols, trace }`
   (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`).
   Picture guides and the trace preview stay in memory only.
+- `fontcraft.library.v1` — the library source: `{ source: 'auto' | 'custom',
+  url }` (Build 9). The loaded library list, the open category and a download
+  stay in memory only.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -524,8 +605,8 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 99 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 131 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -536,10 +617,11 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `ttf.js`, `woff.js`, `spacing.js`,
-   `vendor/brotli-encode.js` and `app.js` are `?v=8`; `zip.js`, `starter.js`
-   and `send.js` are `?v=7`; `vector.js`, `curve.js` and `trace.js` are
-   `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
+   `?v=` mark in `index.html` (CSS, `fontlib.js` and `app.js` are `?v=9`;
+   `ttf.js`, `woff.js`, `spacing.js` and `vendor/brotli-encode.js` are
+   `?v=8`; `zip.js`, `starter.js` and `send.js` are `?v=7`; `vector.js`,
+   `curve.js` and `trace.js` are `?v=5`; `view.js` is `?v=4`; the other
+   modules are `?v=3`).
    `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
@@ -571,6 +653,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 8 | `263f11c` | OpenType `GPOS` kerning with pair classes next to `kern` (`js/ttf.js`), auto-spacing help in the Spacing dialog (`js/spacing.js`, `js/app.js`), import of `.woff` and `.woff2` (`js/woff.js` `toSfnt`, decoder exported from the vendor bundle, `js/app.js`), `js/sfnt.js` WOFF message. Tests 111; `build.json` revision 9, build 8 |
 | docs | `968b856` | Build 7 row and the Build 7 checks added to the build history |
 | docs | `32295fc` | Build 8 commit recorded in the build history |
+| 9 | PENDING | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
 
 ## Docs index
 
@@ -585,12 +668,16 @@ root git is a different repo: never stage or commit FontCraft there.
 1. **Smaller WOFF2:** transformed `glyf`/`loca` on export, and the matching
    decoder so a WOFF2 from another tool (Google Fonts and most others) can be
    imported; load the 707 KB Brotli script only at the first WOFF2 use.
-2. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+2. **Library, next steps:** more library sources in `js/fontlib.js` (for
+   example `xoxide101/craft-fonts` as a JSON library), a small preview of a
+   library font in words before import (after the download), a search box
+   for large libraries, and a remember of the last category.
+3. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-3. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+4. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-4. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+5. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -599,7 +686,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (111 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (131 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 8).
+Last update: December 23, 2026 (Build 9).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -22,12 +22,13 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/zip.js` | `window.FontCraftZip` | `require('./js/zip.js')` |
 | `js/starter.js` | `window.FontCraftStarter` | `require('./js/starter.js')` |
 | `js/send.js` | `window.FontCraftSend` | `require('./js/send.js')` |
-| `js/vendor/brotli-encode.js` | `window.FontCraftBrotli` (browser only) | — |
+| `js/fontlib.js` | `window.FontCraftLibrary` | `require('./js/fontlib.js')` |
+| `js/vendor/brotli-encode.js` | `window.FontCraftBrotli`, `window.FontCraftBrotliDecode` (browser only) | — |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
-starter, send, app.
+starter, send, fontlib, app.
 
 ## `js/model.js`
 
@@ -422,6 +423,43 @@ is already loaded there as `fe`). Do not edit it by hand otherwise; rebuild
 from the package if it ever moves. Node tests load it with
 `vm.runInThisContext` to test encoder and decoder together.
 
+## `js/fontlib.js`
+
+The FontLib library of the FontCraft app for Android (RipperHybrid/FontCraft;
+Build 9): one JSON file lists fonts and emoji packs, each with a preview
+image and files (URL, size, SHA-256). Browser global
+`window.FontCraftLibrary`; Node `require('./js/fontlib.js')`.
+
+- `DEFAULT_URL` (`https://raw.githubusercontent.com/RipperHybrid/FontLib/Master/fonts.json`),
+  `DEFAULT_REPO` (`RipperHybrid/FontLib`), `MIRRORS_URL`
+  (`https://fontcraft.pages.dev/mirrors.json`), `CATEGORIES` (`['Fonts', 'Emoji']`),
+  `STALL_MS` 25000, `CONNECT_MS` 15000, `JSON_MS` 15000, `MIRRORS_MS` 8000.
+- `parse(data)` → `{ Fonts: [item], Emoji: [item] }`; `item = { id, name,
+  category, preview, files: [{ filename, url, bytes, sha256 }] }`. A file
+  needs an http(s) URL; a preview must be http(s); items are sorted by name;
+  a SHA-256 that is not 64 hex digits becomes `''`; `bytes` is 0 when
+  unknown. `totalBytes(item)`.
+- `mirrorList(data)` → `[{ url, repo, priority }]`, lowest priority first,
+  bad entries skipped.
+- `prefsFrom(raw)`, `prefsTo(prefs)` → `{ source: 'auto' | 'custom', url }`;
+  `customUrl(text)` (a full http(s) URL or `''`); `hostOf(url)`;
+  `sizeText(bytes)` (`642 KB`, `9.3 MB`).
+- `sha256Hex(bytes, subtle?)` → lowercase hex, or `null` when Web Crypto is
+  not there (the SHA-256 check is then skipped, not failed).
+- `fetchJson(url, { fetchImpl?, timeoutMs? })` → the parsed JSON; errors carry
+  `.code` `'url' | 'network' | 'timeout' | 'http' | 'json'`.
+- `loadLibrary(prefs, { fetchImpl?, timeoutMs?, mirrorsMs? })` → `{ data, url,
+  repo, tried }`. Auto: `DEFAULT_URL`, then the mirrors in priority order;
+  a custom URL is used alone. Errors have `.code = 'library'` and a sentence
+  in `.message`.
+- `download(url, { expectedBytes?, sha256?, onProgress(got, total, pct),
+  signal?, fetchImpl?, stallMs?, connectMs?, subtle? })` → `Uint8Array`.
+  Reads the body stream (`getReader`) with progress (`pct` null when the size
+  is unknown); stops with `.code` `'cancelled'` (signal), `'stalled'` (no
+  data for 25 s), `'timeout'` (no answer in 15 s), `'http'`, `'size'`,
+  `'sha'`, `'url'` or `'network'`.
+- `errorText(err)` → short reason for the dialog.
+
 ## `js/app.js` and browser storage
 
 The studio keeps its state inside its own closure (no public bridge yet).
@@ -431,6 +469,7 @@ Keys and stores:
 | --- | --- |
 | localStorage `fontcraft.project.v1` | The open project (`serializeFont` text; overlay only for imported fonts) |
 | localStorage `fontcraft.ui.v1` | `{ picked, tool, shape, tab, zoom, gridCols, trace }` (`trace` = `{ preset, threshold, paths, corners, noise, snap, preview }`) |
+| localStorage `fontcraft.library.v1` | Library source: `{ source: 'auto' | 'custom', url }` (Build 9) |
 | IndexedDB `fontcraft` → object store `sources` | `key → Uint8Array` of each imported source font |
 
 Every storage call is wrapped in try/catch. On start the app loads the saved
@@ -440,10 +479,13 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–8: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–9: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
 step each). Imported `.woff`/`.woff2` sources are stored unpacked as sfnt
-bytes under the sfnt key. The start screen opens when `fontcraft.project.v1`
-is missing on load and adds no key of its own.
+bytes under the sfnt key. The loaded library list, the open category and the
+running download stay in memory (`library` in `js/app.js`); a font imported
+from the library is stored as its sfnt bytes like a local file. The start
+screen opens when `fontcraft.project.v1` is missing on load and adds no key
+of its own.

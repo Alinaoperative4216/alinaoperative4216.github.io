@@ -20,6 +20,13 @@
  * advance width or a kerning pair, pair list) and the kerning `kern` table
  * in the exported font.
  *
+ * Build 7: start screen and starter sets (js/starter.js), Send to Craft Fonts
+ * (js/send.js, js/zip.js). Build 8: OpenType GPOS kerning in the export,
+ * auto-spacing help in the Spacing dialog, .woff/.woff2 import. Build 9: the
+ * font library dialog (js/fontlib.js) — FontLib fonts and emoji packs with
+ * previews, downloads with progress and cancel, mirror fallback, a custom
+ * library URL, and import of a font into the studio.
+ *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
  * edited glyphs back into the source font. Everything stays in this browser.
@@ -40,10 +47,12 @@
   const Zip = window.FontCraftZip;
   const Starter = window.FontCraftStarter;
   const Send = window.FontCraftSend;
+  const Library = window.FontCraftLibrary;
   const $ = function (id) { return document.getElementById(id); };
 
   const PROJECT_KEY = 'fontcraft.project.v1';
   const UI_KEY = 'fontcraft.ui.v1';
+  const LIBRARY_KEY = 'fontcraft.library.v1';
   const DB_NAME = 'fontcraft';
   const DB_STORE = 'sources';
   const TOOLS = ['select', 'pen', 'curve', 'add', 'convert', 'delete', 'shape', 'erase'];
@@ -114,6 +123,17 @@
     text: 'Hamburgefonstiv', mode: 'space', last: null
   };
   let spacingDrag = null;
+  const library = {
+    prefs: { source: 'auto', url: '' }, // saved library source (fontcraft.library.v1)
+    data: null, // { Fonts: [item], Emoji: [item] } from the library JSON
+    repo: '', // name of the source that answered
+    category: 'Fonts',
+    loading: false,
+    token: 0,
+    error: '',
+    status: '',
+    active: null // the one download in progress: { key, item, file, controller, ... }
+  };
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -347,6 +367,7 @@
         { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf, .otf, .woff or .woff2 font for editing in vector mode' },
         { label: 'Import picture…', cmd: 'import-picture', hint: 'Load a picture as a guide for the picked character and trace it' },
         { label: 'Craft Fonts', cmd: 'craft-fonts', hint: 'Fonts used by the other Craft apps' },
+        { label: 'Font library…', cmd: 'library', hint: 'Fonts and emoji packs from FontLib (RipperHybrid/FontCraft): previews, downloads and import' },
         { sep: true },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
         { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
@@ -502,6 +523,7 @@
       case 'import-font': $('font-file').click(); break;
       case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
+      case 'library': openLibrary(); break;
       case 'export-ttf': exportFont('ttf'); break;
       case 'export-woff': exportFont('woff'); break;
       case 'export-woff2': exportFont('woff2'); break;
@@ -1020,6 +1042,11 @@
 
   function startFrom(kind) {
     if (kind === 'open') { closeStartScreen(); $('open-file').click(); return; }
+    if (kind === 'library') {
+      closeStartScreen();
+      openLibrary();
+      return;
+    }
     if (kind === 'craft') {
       closeStartScreen();
       setTab('craft');
@@ -1128,6 +1155,268 @@
       downloadBlob(new Blob([sendBuild.zip], { type: 'application/zip' }), sendBuild.base + '.zip');
       flash('Downloaded ' + sendBuild.base + '.zip. Upload it to xoxide101/craft-fonts.');
     }
+  }
+
+  // ---- font library dialog (Build 9) ----
+  // The FontLib library of the FontCraft app for Android (RipperHybrid/FontCraft):
+  // font and emoji packs in one JSON file, with previews, mirror fallback and
+  // a custom source. Fonts import into the studio; emoji packs can only be
+  // saved. One download runs at a time, with progress on the card, Cancel, a
+  // stall timer, a time limit and a size and SHA-256 check.
+
+  function saveLibraryPrefs() {
+    try { localStorage.setItem(LIBRARY_KEY, Library.prefsTo(library.prefs)); } catch (err) { /* storage is off */ }
+  }
+
+  function loadLibraryPrefs() {
+    try {
+      library.prefs = Library.prefsFrom(localStorage.getItem(LIBRARY_KEY));
+    } catch (err) {
+      library.prefs = { source: 'auto', url: '' };
+    }
+  }
+
+  function syncLibrarySource() {
+    const custom = library.prefs.source === 'custom';
+    $('lib-source').value = custom ? 'custom' : 'auto';
+    const input = $('lib-source-url');
+    input.hidden = !custom;
+    input.value = custom ? library.prefs.url : '';
+  }
+
+  function closeLibrary() {
+    const dlg = $('library-dialog');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function openLibrary() {
+    syncLibrarySource();
+    if (!library.data && !library.loading) loadLibraryData();
+    renderLibrary();
+    openDialog('library-dialog');
+  }
+
+  async function loadLibraryData() {
+    if (library.active) return;
+    const token = ++library.token;
+    const custom = library.prefs.source === 'custom';
+    library.loading = true;
+    library.error = '';
+    library.data = null;
+    library.repo = '';
+    library.status = custom ? 'Loading the library from ' + Library.hostOf(library.prefs.url) + '…' : 'Loading the font library…';
+    renderLibrary();
+    try {
+      const res = await Library.loadLibrary(library.prefs);
+      if (token !== library.token) return;
+      library.data = res.data;
+      library.repo = res.repo;
+      library.loading = false;
+      library.status = 'Library loaded from ' + res.repo + ': ' + res.data.Fonts.length + ' fonts and ' + res.data.Emoji.length + ' emoji packs.';
+    } catch (err) {
+      if (token !== library.token) return;
+      library.loading = false;
+      library.error = err && err.code === 'library' ? err.message : Library.errorText(err);
+      library.status = /[.!?]$/.test(library.error) ? library.error : library.error + '.';
+    }
+    renderLibrary();
+  }
+
+  function applyLibrarySource() {
+    if (library.loading || library.active) return;
+    if ($('lib-source').value === 'custom') {
+      const url = Library.customUrl($('lib-source-url').value);
+      if (!url) {
+        library.status = 'Enter a full library URL that starts with http:// or https://.';
+        renderLibrary();
+        return;
+      }
+      library.prefs = { source: 'custom', url: url };
+    } else {
+      library.prefs = { source: 'auto', url: '' };
+    }
+    saveLibraryPrefs();
+    syncLibrarySource();
+    loadLibraryData();
+  }
+
+  function libraryPaintProgress(active) {
+    const pct = active.pct;
+    if (active.bar) active.bar.style.width = (pct === null ? 0 : pct) + '%';
+    if (active.prog && pct !== null) active.prog.setAttribute('aria-valuenow', String(pct));
+    if (active.pctEl) active.pctEl.textContent = pct === null ? Library.sizeText(active.got) : pct + '%';
+    if (library.active !== active) return;
+    $('lib-status').textContent = 'Downloading ' + active.item.name + (pct === null
+      ? ' (' + Library.sizeText(active.got) + ')'
+      : ': ' + pct + '% (' + Library.sizeText(active.got) + (active.total ? ' of ' + Library.sizeText(active.total) : '') + ')') + '…';
+  }
+
+  function libraryProgress(active, got, total, pct) {
+    if (library.active !== active) return;
+    active.got = got;
+    if (total) active.total = total;
+    active.pct = pct;
+    libraryPaintProgress(active);
+  }
+
+  function libraryStart(item, file, kind, key) {
+    if (library.active || library.loading) return;
+    const active = {
+      key: key, item: item, file: file, kind: kind, controller: new AbortController(),
+      got: 0, total: file.bytes || 0, pct: 0, bar: null, prog: null, pctEl: null
+    };
+    library.active = active;
+    library.status = 'Downloading ' + item.name + '…';
+    renderLibrary();
+    Library.download(file.url, {
+      expectedBytes: file.bytes || 0,
+      sha256: file.sha256 || '',
+      signal: active.controller.signal,
+      onProgress: function (got, total, pct) { libraryProgress(active, got, total, pct); }
+    }).then(function (bytes) {
+      if (library.active === active) library.active = null;
+      if (kind === 'import') {
+        library.status = 'Downloaded ' + file.filename + ' (' + Library.sizeText(bytes.length) + ').';
+        renderLibrary();
+        closeLibrary();
+        return importFontBytes(bytes, file.filename);
+      }
+      downloadBlob(new Blob([bytes], { type: 'font/ttf' }), file.filename);
+      library.status = 'Downloaded ' + item.name + ' · ' + file.filename + ' (' + Library.sizeText(bytes.length) + '). An emoji pack is a colour font for Android: FontCraft can save it but cannot edit it.';
+      renderLibrary();
+      flash('Downloaded ' + file.filename + ' (' + Library.sizeText(bytes.length) + '). Emoji packs are colour fonts: save them for Android; they do not open for editing here.', 7000);
+    }, function (err) {
+      if (library.active === active) library.active = null;
+      if (err && err.code === 'cancelled') {
+        library.status = 'Download cancelled: ' + item.name + '.';
+        flash('Download cancelled.');
+      } else {
+        library.status = 'Cannot download ' + item.name + ': ' + Library.errorText(err) + '. Check the network link and try again.';
+      }
+      renderLibrary();
+    });
+  }
+
+  function libraryCard(item) {
+    const card = document.createElement('article');
+    card.className = 'lib-card';
+    const prev = document.createElement('div');
+    prev.className = 'lib-preview';
+    if (item.preview) {
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.alt = 'Preview of ' + item.name;
+      img.src = item.preview;
+      img.addEventListener('error', function () {
+        prev.textContent = 'Aa';
+        prev.classList.add('lib-ph');
+      });
+      prev.appendChild(img);
+    } else {
+      prev.textContent = 'Aa';
+      prev.classList.add('lib-ph');
+    }
+    card.appendChild(prev);
+    const body = document.createElement('div');
+    body.className = 'lib-body';
+    const heading = document.createElement('h3');
+    heading.textContent = item.name;
+    heading.title = item.name;
+    body.appendChild(heading);
+    const isFont = item.category === 'Fonts';
+    item.files.forEach(function (file) {
+      const key = item.category + '|' + item.id + '|' + file.filename;
+      const active = library.active && library.active.key === key ? library.active : null;
+      const meta = document.createElement('div');
+      meta.className = 'lib-meta';
+      meta.textContent = file.filename + ' · ' + Library.sizeText(file.bytes);
+      body.appendChild(meta);
+      const row = document.createElement('div');
+      row.className = 'lib-row';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn' + (isFont ? ' primary' : '');
+      btn.textContent = isFont ? 'Import' : 'Download';
+      btn.title = isFont ? 'Download ' + file.filename + ' and open it for editing' : 'Download ' + file.filename + ' (an emoji pack for Android)';
+      btn.hidden = !!active;
+      btn.disabled = library.loading || (!!library.active && !active);
+      btn.addEventListener('click', function () { libraryStart(item, file, isFont ? 'import' : 'download', key); });
+      row.appendChild(btn);
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn';
+      cancel.textContent = 'Cancel';
+      cancel.title = 'Stop this download';
+      cancel.hidden = !active;
+      cancel.addEventListener('click', function () {
+        if (library.active && library.active.key === key) library.active.controller.abort();
+      });
+      row.appendChild(cancel);
+      const pct = document.createElement('span');
+      pct.className = 'lib-pct';
+      pct.hidden = !active;
+      row.appendChild(pct);
+      body.appendChild(row);
+      const prog = document.createElement('div');
+      prog.className = 'lib-progress';
+      prog.hidden = !active;
+      prog.setAttribute('role', 'progressbar');
+      prog.setAttribute('aria-valuemin', '0');
+      prog.setAttribute('aria-valuemax', '100');
+      prog.setAttribute('aria-label', 'Download of ' + item.name);
+      const bar = document.createElement('div');
+      bar.className = 'lib-bar';
+      prog.appendChild(bar);
+      body.appendChild(prog);
+      if (active) {
+        active.bar = bar;
+        active.prog = prog;
+        active.pctEl = pct;
+        bar.style.width = '0%';
+        pct.textContent = '0%';
+        prog.setAttribute('aria-valuenow', '0');
+      }
+    });
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderLibrary() {
+    const grid = $('lib-grid');
+    const data = library.data;
+    [['Fonts', 'lib-tab-fonts'], ['Emoji', 'lib-tab-emoji']].forEach(function (pair) {
+      const tab = $(pair[1]);
+      const on = library.category === pair[0];
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.textContent = (pair[0] === 'Fonts' ? 'Fonts' : 'Emojis') + (data ? ' (' + data[pair[0]].length + ')' : '');
+    });
+    $('lib-source-note').textContent = library.repo ? 'Source: ' + library.repo : '';
+    $('lib-status').textContent = library.status || '';
+    $('lib-reload').disabled = library.loading || !!library.active;
+    $('lib-apply').disabled = library.loading || !!library.active;
+    grid.textContent = '';
+    if (library.loading || !data) {
+      const msg = document.createElement('p');
+      msg.className = 'lib-msg';
+      msg.textContent = library.loading
+        ? 'Loading the font library…'
+        : library.error
+          ? (library.error + (/[.!?]$/.test(library.error) ? '' : '.') + ' Use Reload to try again, or pick a font file on this computer.')
+          : 'Open Font library to load the list.';
+      grid.appendChild(msg);
+      return;
+    }
+    const items = data[library.category] || [];
+    if (!items.length) {
+      const msg = document.createElement('p');
+      msg.className = 'lib-msg';
+      msg.textContent = library.category === 'Fonts' ? 'This library has no fonts.' : 'This library has no emoji packs.';
+      grid.appendChild(msg);
+      return;
+    }
+    items.forEach(function (item) { grid.appendChild(libraryCard(item)); });
   }
 
   // ---- font export: TTF, WOFF and WOFF2 ----
@@ -3465,6 +3754,29 @@
   $('send-ttf').addEventListener('click', function () { sendFile('ttf'); });
   $('send-woff2').addEventListener('click', function () { sendFile('woff2'); });
   $('send-zip').addEventListener('click', function () { sendFile('zip'); });
+  $('library-btn').addEventListener('click', openLibrary);
+  $('start-library').addEventListener('click', function () { startFrom('library'); });
+  $('lib-close').addEventListener('click', closeLibrary);
+  $('lib-reload').addEventListener('click', function () { loadLibraryData(); });
+  $('lib-apply').addEventListener('click', applyLibrarySource);
+  $('lib-source').addEventListener('change', function () {
+    const custom = $('lib-source').value === 'custom';
+    const input = $('lib-source-url');
+    input.hidden = !custom;
+    if (custom) {
+      if (!input.value && library.prefs.url) input.value = library.prefs.url;
+      input.focus();
+    }
+  });
+  $('lib-source-url').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); applyLibrarySource(); }
+  });
+  $('lib-tab-fonts').addEventListener('click', function () { library.category = 'Fonts'; renderLibrary(); });
+  $('lib-tab-emoji').addEventListener('click', function () { library.category = 'Emoji'; renderLibrary(); });
+  $('lib-pick-local').addEventListener('click', function () { closeLibrary(); $('font-file').click(); });
+  $('library-dialog').addEventListener('close', function () {
+    if (library.active) library.active.controller.abort();
+  });
   $('subtract-btn').addEventListener('click', subtractShape);
   $('intersect-btn').addEventListener('click', intersectShapes);
   $('exclude-btn').addEventListener('click', excludeShapes);
@@ -3794,6 +4106,7 @@
 
   buildMenubar();
   const hadSaved = loadSaved();
+  loadLibraryPrefs();
   $('cell-size').value = String(state.gridCols);
   setTab(state.tab);
   renderCraftPanel();

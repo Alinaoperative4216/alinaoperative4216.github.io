@@ -727,6 +727,53 @@ select.btn { padding: 4px 6px; }
 .send-block .btn-row .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
 .send-block .btn-row .btn.primary { color: var(--accent-ink); }
 
+/* Font library dialog (Build 9) */
+.lib-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.lib-dialog > h2, .lib-dialog > p.hint, .lib-top, .lib-settings, .lib-dialog > menu { flex: 0 0 auto; }
+.lib-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.lib-top .pv-tabs { flex: 1 1 auto; margin-bottom: 0; border-bottom: 0; }
+.lib-top .pv-tabs .tab { flex: 0 0 auto; padding: 7px 12px; }
+.lib-source-note { font-size: 11.5px; color: var(--muted); }
+.lib-top .btn, .lib-settings .btn { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
+.lib-settings { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.lib-settings select { max-width: 260px; }
+.lib-url {
+  flex: 1 1 240px; min-width: 0; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel-2); padding: 5px 8px; color: var(--fg); font-size: 12px;
+}
+.lib-status { min-height: 1.4em; }
+.lib-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px;
+  grid-auto-rows: max-content;
+  flex: 1 1 auto; min-height: 0; overflow: auto; align-content: start;
+  margin: 2px 0 4px; padding: 2px 4px 2px 2px;
+}
+.lib-msg {
+  grid-column: 1 / -1; margin: 0; padding: 18px 10px; text-align: center;
+  font-size: 12.5px; line-height: 1.5; color: var(--muted);
+  border: 1px dashed var(--line); border-radius: 10px;
+}
+.lib-card {
+  display: flex; flex-direction: column; min-width: 0;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); overflow: hidden;
+}
+.lib-preview { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; background: var(--desk); }
+.lib-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lib-preview.lib-ph { font-size: 22px; font-weight: 700; color: var(--muted); }
+.lib-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 9px 9px; }
+.lib-body h3 { margin: 0; font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-meta { font-size: 11px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.lib-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.lib-row .btn { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; color: var(--fg); }
+.lib-row .btn.primary { color: var(--accent-ink); }
+.lib-pct { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lib-progress { height: 6px; margin-top: 2px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lib-bar { height: 100%; width: 0; border-radius: 99px; background: var(--accent); transition: width 0.12s linear; }
+.lib-dialog menu { justify-content: space-between; }
+@media (max-width: 620px) {
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+
 /* Spacing dialog: auto-spacing help (Build 8) */
 .sp-auto { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
 .sp-auto .sp-h { margin-top: 8px; }

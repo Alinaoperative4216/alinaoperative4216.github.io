@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.8, Build 8 (GPOS kerning with pair classes, auto-spacing help, .woff/.woff2 import), December 23, 2026.
+Status: concept v0.9, Build 9 (font and emoji library from the FontCraft app for Android: FontLib fonts and emoji packs, downloads with cancel, mirrors, custom source), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -82,6 +82,34 @@ image tracing and curve editing, as fresh JavaScript (`js/curve.js`,
   one-colour font glyph): gradients, strokes, live shapes, OpenType features,
   variable axes.
 
+From **RipperHybrid FontCraft** — the user asked on Dec 23, 2026 to integrate
+its features: **`RipperHybrid/FontCraft`** (AshBorn; GPL-3.0), a font and
+emoji module for rooted Android phones (Magisk, KernelSU, APatch) with a
+local WebUI. That app browses the FontLib library
+(`RipperHybrid/FontLib/fonts.json`: 45 fonts and 12 emoji packs, each with a
+preview image and files with a URL, size and SHA-256), downloads a font and
+an emoji pack, and flashes them into the system. Build 9 takes its **web
+side** as fresh JavaScript (`js/fontlib.js`; no code copied):
+
+- **Font and emoji library:** tabs **Fonts** and **Emojis** with preview
+  cards (image, file, size); **Import** opens a font in the studio; an emoji
+  pack is a colour font for Android and can only be downloaded.
+- **Custom mirrors and repositories:** Auto (FontLib, then the mirrors of
+  `fontcraft.pages.dev/mirrors.json` in priority order) or a custom JSON URL,
+  saved in `fontcraft.library.v1`.
+- **Download management:** progress on the card and in the dialog, **Cancel**,
+  closing the dialog stops the download, a 25-second stall timer, a 15-second
+  connect limit, a size check and a SHA-256 check.
+- **A local file instead of the library:** **Pick a file on this computer…**
+  opens the local picker (the browser's answer to the app's storage browser).
+
+Left out because a web page cannot do it: writing fonts into the Android
+system (that needs root and the module's scripts), the hybrid Font + Emoji
+build queue, the GMS font cleaner, the root manager and binary settings, the
+live terminal, the reboot button, the in-app update check and the debug
+console. The library needs a network link; every other FontCraft tool still
+works offline.
+
 From **Syncraft**: only the repo and docs pattern. Repo root = app folder =
 live site; `build.json`, `VERSION`, `?v=` marks; `docs/` with SPEC, HANDOFF
 and API-MAP; tests with `npm test` (`node --test`).
@@ -127,8 +155,8 @@ glyphs appended).
 
 - **Top bar:** logo, project name, Offline pill, build badge.
 - **Menu bar:** File (Start screen…, New font, Open…, Save, Import font…,
-  Craft Fonts, Import picture…, Export TTF, Export WOFF, Export WOFF2, Send to
-  Craft Fonts…), Edit (Undo, Redo,
+  Craft Fonts, Font library…, Import picture…, Export TTF, Export WOFF, Export
+  WOFF2, Send to Craft Fonts…), Edit (Undo, Redo,
   Add character…, Delete picked point, Reverse outline, Remove overlap,
   Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
   vertical, Rotate 90° clockwise, Spacing and kerning…), View (Zoom in, Zoom
@@ -139,7 +167,8 @@ glyphs appended).
   a click outside closes it. Items that need history or a picked point are
   off until they can run.
 - **Ribbon:** History (undo and redo arrow buttons), Characters (add,
-  import picture), Font (import font, Craft Fonts, Preview…, Spacing…), Draw
+  import picture), Font (import font, Craft Fonts, Library…, Preview…,
+  Spacing…), Draw
   (select, pen, curve, add point, convert, delete point, shape with kind,
   eraser), Export (TTF, WOFF, WOFF2, Send to Craft Fonts…). The ribbon wraps onto more rows on narrow screens, and
   a group wraps its own buttons when it alone is wider than the screen.
@@ -199,18 +228,25 @@ glyphs appended).
   folder for this system with **Copy store path**, **Download TTF** and
   **Download WOFF2**; route 2 downloads a ZIP package (TTF, WOFF2, `fonts.css`,
   `README.txt`) for `xoxide101/craft-fonts`. The dialog shows the package size
-  and the `FontFace` check.
+  and the `FontFace` check. **Font library…** (Build 9): the FontLib library
+  of the FontCraft app for Android — tabs **Fonts** and **Emojis** with
+  preview cards; **Import** downloads a font and opens it in the studio;
+  **Download** saves an emoji pack; progress bar, percent and **Cancel** on
+  the card; a source row (Auto with mirrors, or a custom JSON URL), Reload,
+  **Pick a file on this computer…**, and a footer that stays in view while
+  the card grid scrolls.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
   and **Numbers** (0–9, + - = . , : / + space), plus **Open a project or
-  font file…**, **Import from Craft Fonts…** and a short first-steps list. A
+  font file…**, **Import from Craft Fonts…**, **Browse the font library…**
+  and a short first-steps list. A
   starter set makes a project with only those glyphs (plus `.notdef`);
   `+ Character` adds more. Replacing a changed project asks first.
 
 ## 5. Tools
 
-Built in Builds 2–8 (marked ✓); the rest come in later builds.
+Built in Builds 2–9 (marked ✓); the rest come in later builds.
 
 1. ✓ **Select / move:** click a point and drag it; Delete removes it.
 2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
@@ -286,6 +322,14 @@ Built in Builds 2–8 (marked ✓); the rest come in later builds.
 21. ✓ **Import `.woff` and `.woff2` (Build 8):** WOFF 1.0 and plain-table
     WOFF2 open like `.ttf`; transformed WOFF2 files are refused with a
     message that names the table.
+22. ✓ **Font and emoji library (Build 9, from RipperHybrid FontCraft):**
+    tabs Fonts and Emojis with preview cards from FontLib; Import opens a
+    font in vector mode; an emoji pack downloads as a file. Pick a file on
+    the computer as the offline way in.
+23. ✓ **Library sources and downloads (Build 9):** Auto source (FontLib,
+    then mirrors in priority order) or a custom JSON URL, saved in this
+    browser; streamed progress on the card, Cancel, closing the dialog to
+    stop, a 25 s stall timer, a 15 s connect limit, size and SHA-256 checks.
 
 ## 6. Export
 
@@ -350,7 +394,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **5** | Image and curve tools from VectorCraft: picture guide, Image Trace (6 presets, Threshold, Paths, Corners, Noise, Snap, live preview), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude, Unite), Flip H/V, Rotate 90°. Glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) | A picture traces to glyph outlines; points can be added, converted and deleted; shapes subtract, intersect and exclude; a glyph copies as character, code point, HTML entity or name; the Preview dialog shows the font in Tester, Waterfall and Compare |
 | **6** | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
 | **7** | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
-| **8** (this build) | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
+| **8** | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
+| **9** (this build) | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
 
 ## 9. Open questions
 
@@ -368,8 +413,12 @@ glyphs are not in the font are skipped. No table when there are no pairs.
    transformed `glyf`/`loca` for smaller exports. Both wait for a later build;
    for now FontCraft opens its own plain-table WOFF2 files and asks for `.ttf`
    otherwise.
-4. **Font library:** should FontCraft also preview and manage existing fonts,
-   or only create new ones? Plan: create first.
+4. **Font library:** closed in part in Build 9 — FontCraft now has a reading
+   side: the FontLib library of the FontCraft app for Android (fonts and emoji
+   packs, previews, downloads, mirrors, a custom source). It does not install
+   fonts into the operating system, and it cannot edit a colour emoji font.
+   More library sources (for example `xoxide101/craft-fonts` as a JSON
+   library) can be added by a custom URL or a new entry in `js/fontlib.js`.
 5. **Craft apps:** closed in Build 7 — the page cannot write to the store
    folder or push to GitHub, so **Send to Craft Fonts…** does both routes: it
    shows the Craft Fonts store path (with a copy button and the font files as

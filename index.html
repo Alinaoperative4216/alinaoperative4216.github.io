@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=8">
+<link rel="stylesheet" href="css/fontcraft.css?v=9">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 9</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 10</span></span>
     </div>
   </header>
 
@@ -43,6 +43,7 @@
       <span class="ribbon-label">Font</span>
       <button class="btn" type="button" id="import-font-btn" title="Open a .ttf, .otf, .woff or .woff2 font for editing in vector mode">Import font…</button>
       <button class="btn" type="button" id="craft-tab-btn" title="Fonts used by the other Craft apps">Craft Fonts</button>
+      <button class="btn" type="button" id="library-btn" title="Browse the font and emoji library (RipperHybrid FontLib): previews, downloads and import">Library…</button>
       <button class="btn" type="button" id="preview-btn" title="Preview the font: Tester, Waterfall and Compare">Preview…</button>
       <button class="btn" type="button" id="spacing-btn" title="Set advance widths and kerning pairs by eye">Spacing…</button>
     </div>
@@ -183,7 +184,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 8</span>
+    <span id="status-build">Build 9</span>
   </footer>
 </div>
 
@@ -220,8 +221,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 8</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 9</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -309,6 +310,7 @@
   <div class="btn-row start-more">
     <button class="btn" type="button" id="start-open">Open a project or font file…</button>
     <button class="btn" type="button" id="start-craft">Import from Craft Fonts…</button>
+    <button class="btn" type="button" id="start-library">Browse the font library…</button>
   </div>
   <h3 class="sp-h">How to make a first font</h3>
   <ol class="start-steps">
@@ -344,6 +346,35 @@
   <menu><button class="btn" type="button" id="send-close">Close</button></menu>
 </dialog>
 
+<dialog class="dialog dialog-wide lib-dialog" id="library-dialog" aria-labelledby="lib-title">
+  <h2 id="lib-title">Font library</h2>
+  <p class="hint">Fonts and emoji packs from the FontLib library of the FontCraft app for Android (<code>RipperHybrid/FontCraft</code>). <b>Import</b> downloads a font and opens it in vector mode. An emoji pack is a colour font for Android: FontCraft can download it, but it cannot edit it. Nothing changes in FontCraft until an import.</p>
+  <div class="lib-top">
+    <div class="pv-tabs" role="tablist" aria-label="Library category">
+      <button class="tab" role="tab" id="lib-tab-fonts" aria-selected="true" aria-controls="lib-grid" type="button">Fonts</button>
+      <button class="tab" role="tab" id="lib-tab-emoji" aria-selected="false" aria-controls="lib-grid" type="button">Emojis</button>
+    </div>
+    <span class="lib-source-note" id="lib-source-note"></span>
+    <button class="btn" type="button" id="lib-reload" title="Load the library again">Reload</button>
+  </div>
+  <div class="lib-settings">
+    <label class="pv-ctl"><span>Source</span>
+      <select id="lib-source" aria-label="Library source">
+        <option value="auto">Auto: FontLib, then its mirrors</option>
+        <option value="custom">Custom JSON URL…</option>
+      </select>
+    </label>
+    <input class="lib-url" id="lib-source-url" type="url" placeholder="https://example.com/fonts.json" aria-label="Library JSON URL" spellcheck="false" autocomplete="off" hidden>
+    <button class="btn" type="button" id="lib-apply" title="Load the library from this source">Apply</button>
+  </div>
+  <p class="hint lib-status" id="lib-status" role="status">Open Font library to load the list.</p>
+  <div class="lib-grid" id="lib-grid"></div>
+  <menu>
+    <button class="btn" type="button" id="lib-pick-local" title="Choose a .ttf, .otf, .woff or .woff2 file on this computer">Pick a file on this computer…</button>
+    <button class="btn" type="button" id="lib-close">Close</button>
+  </menu>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,.woff,.woff2,application/json,font/ttf,font/otf,font/woff,font/woff2" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2,application/octet-stream" hidden>
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
@@ -362,6 +393,7 @@
 <script src="js/zip.js?v=7"></script>
 <script src="js/starter.js?v=7"></script>
 <script src="js/send.js?v=7"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/fontlib.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>
