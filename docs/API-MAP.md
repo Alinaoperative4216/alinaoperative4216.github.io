@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 6).
+Last update: December 23, 2026 (Build 7).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -19,11 +19,15 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/view.js` | `window.FontCraftView` | `require('./js/view.js')` |
 | `js/woff.js` | `window.FontCraftWOFF` | `require('./js/woff.js')` |
 | `js/spacing.js` | `window.FontCraftSpacing` | `require('./js/spacing.js')` |
+| `js/zip.js` | `window.FontCraftZip` | `require('./js/zip.js')` |
+| `js/starter.js` | `window.FontCraftStarter` | `require('./js/starter.js')` |
+| `js/send.js` | `window.FontCraftSend` | `require('./js/send.js')` |
 | `js/vendor/brotli-encode.js` | `window.FontCraftBrotli` (browser only) | — |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
-curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, app.
+curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
+starter, send, app.
 
 ## `js/model.js`
 
@@ -290,6 +294,62 @@ Spacing and kerning math over the font object (Build 6).
   after the last advance.
 - `textCps(text)` → codepoints of a sample string.
 
+## `js/zip.js`
+
+A small ZIP writer for the Craft Fonts package (Build 7).
+
+- `crc32(bytes)` → unsigned 32-bit CRC-32 (IEEE, polynomial `0xEDB88320`).
+- `buildZip(files, options)` → `Uint8Array`. `files` is `[{ name, data }]`:
+  `name` is a relative path with `/` separators, `data` a string (UTF-8) or
+  bytes. `options.now` (Date or epoch ms) sets the DOS time stamp (default:
+  now). Entries are stored (method 0, no compression), names are UTF-8 (flag
+  bit 11), sizes and CRCs sit in the local headers (no data descriptor), and
+  the file ends with the central directory and the 22-byte end record. No
+  Zip64, no extra fields, no archive comment.
+
+## `js/starter.js`
+
+Starter sets for the start screen (Build 7). Needs `js/model.js`.
+
+- `SETS`: `[{ id, name, note, cps }]` — `caps` (A–Z, space; 27), `lowercase`
+  (a–z, space; 27), `numbers` (0–9, `+ - = . , : /`, space; 18). `cps` is
+  the Unicode code point list in display order.
+- `find(id)` → the set or `null`.
+- `glyphCount(set)` → number of code points in the set (0 for a missing set).
+- `fontFor(id, options)` → a new font from `Model.createFont` that holds only
+  the set's glyphs plus `.notdef` (empty outlines, default advances);
+  `options.family` sets the family name (default `Untitled font`); an unknown
+  id gives the plain blank font.
+
+## `js/send.js`
+
+Text for the **Send to Craft Fonts** dialog (Build 7): the store paths and
+`README.txt` are plain text, `packageBase` repeats the export file name rule
+(`cleanName` in `js/app.js`) so the package files have the same names as the
+exports.
+
+- `STORES` = `{ mac: '~/Library/Application Support/Craft Fonts', win:
+  '%LOCALAPPDATA%\\Craft Fonts', linux: '$XDG_DATA_HOME/craft-fonts' }`.
+- `platformFrom(text)` → `'mac'`, `'win'` or `'linux'` from a platform or
+  user agent string (anything else is `linux`).
+- `storePath(platform)`, `storeNote(platform)` → the folder text and a short
+  line about it.
+- `packageBase(font)` → family and style in lower case with hyphens
+  (`Untitled font` Regular → `untitled-font`; `Bold` adds `-bold`).
+- `cssFor(font, options)` → `fonts.css` text: comment line + one `@font-face`
+  rule (`font-family`, `font-style`, `font-weight` 400 or 700 for Bold, `src`
+  with the TTF and WOFF2 `url(…) format(…)` entries, TTF first). `options`:
+  `{ ttf?, woff2? }` booleans (both true by default). Quotes and backslashes
+  in the family are escaped.
+- `readmeFor(font, info)` → `README.txt` text: file list with sizes, font
+  facts (`glyphs`, `pairs`, `check`), the three store paths and the
+  `xoxide101/craft-fonts` steps. `info`: `{ version?, build?, date?, ttf?,
+  woff2?, glyphs?, pairs?, check? }`; `woff2: null` leaves the WOFF2 out.
+- `filesFor(font, bytes, info)` → `[{ name, data }]` for `FontCraftZip.buildZip`:
+  a folder `packageBase(font)/` with `<base>.ttf`, `<base>.woff2` (when
+  `bytes.woff2` is given), `fonts.css` and `README.txt`. `bytes`: `{ ttf,
+  woff2 }`.
+
 ## `js/vendor/brotli-encode.js`
 
 Brotli encoder for WOFF2, browser only (Build 6). Bundle of npm `brotli`
@@ -320,6 +380,8 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Build 6: the spacing sample, mode and
-open state stay in memory (`spacing` in `js/app.js`); the kerning pairs live
-in the project (`font.kerning`).
+`fontcraft.ui.v1` is unchanged by Build 6 and Build 7: the spacing sample,
+mode and open state, and the Send package stay in memory (`spacing`,
+`sendBuild` in `js/app.js`); the kerning pairs live in the project
+(`font.kerning`). The start screen opens when `fontcraft.project.v1` is
+missing on load and adds no key of its own.

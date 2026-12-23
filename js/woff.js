@@ -2,24 +2,98 @@
  *
  * buildWOFF(font, options)  -> Promise<Uint8Array>   (WOFF 1.0, zlib per table)
  * buildWOFF2(font, options) -> Promise<Uint8Array>   (WOFF2, Brotli stream)
+ * readSfnt(bytes) -> { flavor, tables: [{ tag, data, checksum }] }
+ * KNOWN_TAGS -> the 63 tag names of the WOFF2 table directory, in spec order
  *
- * Both wrap the TrueType font written by js/ttf.js (same ten tables plus
- * `kern` when the project has kerning pairs):
+ * Both writers wrap the TrueType font written by js/ttf.js (the ten outline
+ * tables plus `kern` when the project has kerning pairs; 11 tables with
+ * kerning). The TTF bytes are read back with readSfnt() so that WOFF and
+ * WOFF2 hold exactly the same tables, in the same order, with the same
+ * checksums as the .ttf that FontCraft exports. To build both files from
+ * one TTF, pass the bytes as options.sfnt.
  *
- * - WOFF 1.0: 44-byte header, 20-byte table directory sorted by tag, table
- *   blocks compressed with zlib (CompressionStream('deflate'); a table that
- *   does not get smaller is stored as it is). Each block is padded to 4 bytes.
- * - WOFF2: 48-byte header, table directory with the 63 known tags
- *   (UIntBase128 lengths), and one Brotli stream holding every table in
- *   directory order with no padding. `glyf` and `loca` use the null
- *   transformation (transform version 3); every other table uses the null
- *   transformation of version 0. The file is padded to 4 bytes after the
- *   stream (OTS, the browser's font sanitizer, checks Round4(offset +
- *   length)). The Brotli encoder is js/vendor/brotli-encode.js
- *   (window.FontCraftBrotli); Node tests pass `options.brotli` instead.
+ * ---- WOFF 1.0 (https://www.w3.org/TR/WOFF/, W3C Recommendation) ----
  *
- * options: { source?, now?, sfnt?, deflate?, brotli? }. `sfnt` lets a caller
- * pass bytes already built with TTF.buildTTF (so the export is built once).
+ * The file is one header, one directory and the table blocks:
+ *
+ * - Header, 44 bytes, big-endian:
+ *     signature 0x774F4646 ('wOFF'), flavor (the sfnt version, 0x00010000
+ *     for TrueType), length (the whole file), numTables, reserved (0),
+ *     totalSfntSize (the size of the unpacked .ttf), majorVersion 1,
+ *     minorVersion 0, then metaOffset, metaLength, metaOrigLength,
+ *     privOffset, privLength — all 0: FontCraft writes no metadata block
+ *     and no private block.
+ * - Table directory, 20 bytes per table: tag (4 letters), offset, compLength,
+ *   origLength and the checksum of the ORIGINAL (uncompressed) table, as in
+ *   the TTF directory. Tables stay in TTF directory order (sorted by tag).
+ * - Table blocks, starting at 44 + 20 × numTables: each table is compressed
+ *   on its own with zlib (RFC 1950) through CompressionStream('deflate').
+ *   A table whose compressed form is not smaller than the original is stored
+ *   as it is (compLength = origLength); a reader tells the two apart by the
+ *   two lengths. Every block starts on a 4-byte boundary; the last block is
+ *   followed by zero padding up to the 4-byte boundary and the header
+ *   length includes that padding.
+ *   The browser's built-in font sanitizer (OTS) and fontTools both unpack
+ *   this file; the page also loads it with FontFace to prove it.
+ *
+ * ---- WOFF2 (https://www.w3.org/TR/WOFF2/, W3C Recommendation) ----
+ *
+ * The file is one 48-byte header, a compact table directory and ONE Brotli
+ * stream that holds every table back to back:
+ *
+ * - Header, 48 bytes, big-endian: signature 0x774F4632 ('wOF2'), flavor,
+ *   length (the whole file, padding included), numTables, reserved (0),
+ *   totalSfntSize (the .ttf size), totalCompressedSize (byte length of the
+ *   Brotli stream), majorVersion 1, minorVersion 0, then metaOffset,
+ *   metaLength, metaOrigLength, privOffset, privLength — all 0.
+ * - Table directory: one flags byte per table = (transform version << 6) |
+ *   tag index. The tag index points into the 63 known tags of the spec
+ *   (KNOWN_TAGS: 'cmap' 0, 'head' 1, 'hhea' 2, 'hmtx' 3, ... ); index 63
+ *   means the 4 tag letters follow the flags byte. UIntBase128 origLength
+ *   follows (7 bits per byte, high bit = more bytes follow, at most 5
+ *   bytes, no leading zero byte).
+ * - Transforms: FontCraft writes NO transformed tables. glyf and loca use
+ *   the null transformation, which the spec numbers version 3 for these two
+ *   tables; every other table uses the null transformation of version 0.
+ *   A WOFF2 reader therefore finds the raw TTF table bytes, and the
+ *   directory length is the real table length. (Transformed glyf/loca
+ *   would make the file smaller; it is a later improvement.)
+ * - Compressed stream: the table data of all tables in directory order,
+ *   concatenated with no padding, compressed in one Brotli call. The stream
+ *   starts right after the directory; the total compressed size excludes the
+ *   zero padding that follows it. The file is padded with zeros to a 4-byte
+ *   boundary after the stream: OTS (the browser's font sanitizer, also used
+ *   by Chromium's FontFace) checks that Round4(offset + length) is within
+ *   the file, and fails with "offset fail; src_offset ... length ..."
+ *   without that padding. The header length includes the padding.
+ *
+ * Brotli encoder: the browser has no built-in Brotli compressor, so the page
+ * loads js/vendor/brotli-encode.js (npm package brotli 1.3.3, MIT, one
+ * classic script). It sets window.FontCraftBrotli(bytes, { quality }) and
+ * returns a Uint8Array. Node has no such global: tests pass options.brotli.
+ * Without an encoder buildWOFF2 throws 'WOFF2 needs the Brotli encoder
+ * (js/vendor/brotli-encode.js).' and the app keeps WOFF and TTF working.
+ * Quality 9 is used: small and fast enough for a font of a few thousand
+ * glyphs; quality 11 is slower and a little smaller.
+ *
+ * ---- options ----
+ *
+ * { source?, now?, sfnt?, deflate?, brotli? }
+ *   source   parsed SfntFont for a project that has a source font (passed on
+ *            to TTF.buildTTF; the overlay glyphs merge with the source).
+ *   now      Date or epoch ms for the TTF head table (default: now).
+ *   sfnt     Uint8Array already built with TTF.buildTTF: skips the TTF build
+ *            (the app builds the TTF once and hands it to both writers, and
+ *            to the Send to Craft Fonts package).
+ *   deflate  async (bytes) => Uint8Array, default CompressionStream('deflate')
+ *            (zlib wrapper around the raw deflate stream, which is what
+ *            WOFF 1.0 asks for).
+ *   brotli   (bytes, { quality }) => Uint8Array, default
+ *            window.FontCraftBrotli. Ignored by buildWOFF.
+ *
+ * Both functions return a Uint8Array of the whole file. Neither touches the
+ * font object. The page downloads the bytes, checks them with FontFace.load()
+ * and reports 'Font check: pass' or the error in the status line.
  *
  * Browser: window.FontCraftWOFF. Node: require('./js/woff.js').
  */

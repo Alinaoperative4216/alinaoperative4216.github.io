@@ -697,3 +697,32 @@ select.btn { padding: 4px 6px; }
   .pv-waterfall { max-height: none; }
   .pv-ctl input[type="range"] { width: 100px; }
 }
+
+/* Start screen (Build 7) */
+.start-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 2px 0 10px; }
+.start-card {
+  display: flex; flex-direction: column; gap: 3px; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--fg); font: inherit; cursor: pointer;
+}
+.start-card:hover, .start-card:focus-visible { border-color: var(--accent); color: var(--fg); }
+.start-card-name { font-weight: 700; font-size: 13px; }
+.start-card-meta { font-size: 11px; font-weight: 600; color: var(--accent); }
+.start-card-note { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.start-more { margin-top: 0; }
+.start-more .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
+.start-steps { margin: 2px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.55; }
+.start-steps kbd {
+  padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel-2); font: 11px ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* Send to Craft Fonts dialog (Build 7) */
+.send-block { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.send-path {
+  display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel-2); font: 12px ui-monospace, Menlo, Consolas, monospace;
+  color: var(--fg); word-break: break-all;
+}
+.send-block .btn-row .btn { flex: 0 1 auto; padding: 5px 10px; font-size: 12px; color: var(--fg); }
+.send-block .btn-row .btn.primary { color: var(--accent-ink); }

@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=6">
+<link rel="stylesheet" href="css/fontcraft.css?v=7">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 7</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 8</span></span>
     </div>
   </header>
 
@@ -66,6 +66,7 @@
       <button class="btn" type="button" id="export-ttf-btn" title="Write a TrueType (.ttf) font from this project and check that the browser loads it">TTF</button>
       <button class="btn" type="button" id="export-woff-btn" title="Write a WOFF web font (.woff) and check that the browser loads it">WOFF</button>
       <button class="btn" type="button" id="export-woff2-btn" title="Write a WOFF2 web font (.woff2) and check that the browser loads it">WOFF2</button>
+      <button class="btn" type="button" id="send-btn" title="Use the font in the Craft apps: copy it to the Craft Fonts store, or download a package for the craft-fonts repository">Send to Craft Fonts…</button>
     </div>
   </nav>
 
@@ -182,7 +183,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 6</span>
+    <span id="status-build">Build 7</span>
   </footer>
 </div>
 
@@ -219,8 +220,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye, preview the font in words and at sizes, and export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 6</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code> and <code>.otf</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye, preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts, and send it to the Craft Fonts store. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 7</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -289,6 +290,48 @@
   <menu><button class="btn" type="button" id="sp-close">Close</button></menu>
 </dialog>
 
+<dialog class="dialog dialog-wide" id="start-dialog" aria-labelledby="start-title">
+  <h2 id="start-title">Start a font</h2>
+  <p class="hint">Draw a font from scratch, or start from a starter set. A starter set gives you a short list of characters to draw first; you can add any other character later with <b>+ Character</b>.</p>
+  <div class="start-cards" id="start-cards"></div>
+  <div class="btn-row start-more">
+    <button class="btn" type="button" id="start-open">Open a project or font file…</button>
+    <button class="btn" type="button" id="start-craft">Import from Craft Fonts…</button>
+  </div>
+  <h3 class="sp-h">How to make a first font</h3>
+  <ol class="start-steps">
+    <li>Pick a character in the <b>Characters</b> panel on the left.</li>
+    <li>Draw it on the canvas: <b>Pen</b> (<kbd>P</kbd>), <b>Curve</b> (<kbd>C</kbd>) or <b>Shape</b> (<kbd>U</kbd>).</li>
+    <li>Look at it in words with <b>Preview…</b>, and set gaps and pairs in <b>Spacing…</b>.</li>
+    <li>Use <b>Export</b> (TTF, WOFF, WOFF2) or <b>Send to Craft Fonts…</b> when it is ready.</li>
+  </ol>
+  <menu><button class="btn" type="button" id="start-close">Close</button></menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="send-dialog" aria-labelledby="send-title">
+  <h2 id="send-title">Send to Craft Fonts</h2>
+  <p class="hint">The Craft apps read the Craft Fonts store on this computer. FontCraft cannot write into that folder or push to GitHub by itself, so pick a route:</p>
+  <p class="hint pv-status" id="send-status" role="status">Open Send to Craft Fonts to build the package.</p>
+  <section class="send-block">
+    <h3 class="sp-h">1. Use it on this computer</h3>
+    <p class="hint">The Craft Fonts store folder for this system: <code class="send-path" id="send-store-path">…</code></p>
+    <div class="btn-row">
+      <button class="btn" type="button" id="send-copy-path" title="Copy the store folder path">Copy store path</button>
+      <button class="btn" type="button" id="send-ttf" disabled title="Download the TrueType font for the Craft Fonts folder">Download TTF</button>
+      <button class="btn" type="button" id="send-woff2" disabled title="Download the WOFF2 web font for the Craft Fonts folder">Download WOFF2</button>
+    </div>
+    <p class="hint" id="send-store-note"></p>
+  </section>
+  <section class="send-block">
+    <h3 class="sp-h">2. Add it to the craft-fonts repository</h3>
+    <p class="hint">The package is a ZIP with the TTF, the WOFF2, <code>fonts.css</code> (@font-face rules) and <code>README.txt</code>. Upload it to <code>xoxide101/craft-fonts</code>.</p>
+    <div class="btn-row">
+      <button class="btn primary" type="button" id="send-zip" disabled title="Download the font package as a ZIP file">Download package (.zip)</button>
+    </div>
+  </section>
+  <menu><button class="btn" type="button" id="send-close">Close</button></menu>
+</dialog>
+
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,application/json,font/ttf,font/otf" hidden>
 <input type="file" id="font-file" accept=".ttf,.otf,font/ttf,font/otf,application/octet-stream" hidden>
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
@@ -304,6 +347,9 @@
 <script src="js/vendor/brotli-encode.js?v=6"></script>
 <script src="js/woff.js?v=6"></script>
 <script src="js/spacing.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/zip.js?v=7"></script>
+<script src="js/starter.js?v=7"></script>
+<script src="js/send.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

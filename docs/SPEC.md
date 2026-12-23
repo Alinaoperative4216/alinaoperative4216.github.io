@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.6, Build 6 (WOFF and WOFF2 export, spacing and kerning tools), December 23, 2026.
+Status: concept v0.7, Build 7 (start screen and starter sets, Send to Craft Fonts, AGENTS.md), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -126,8 +126,9 @@ glyphs appended).
 ## 4. The studio
 
 - **Top bar:** logo, project name, Offline pill, build badge.
-- **Menu bar:** File (New font, Open…, Save, Import font…, Craft Fonts,
-  Import picture…, Export TTF, Export WOFF, Export WOFF2), Edit (Undo, Redo,
+- **Menu bar:** File (Start screen…, New font, Open…, Save, Import font…,
+  Craft Fonts, Import picture…, Export TTF, Export WOFF, Export WOFF2, Send to
+  Craft Fonts…), Edit (Undo, Redo,
   Add character…, Delete picked point, Reverse outline, Remove overlap,
   Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
   vertical, Rotate 90° clockwise, Spacing and kerning…), View (Zoom in, Zoom
@@ -140,7 +141,7 @@ glyphs appended).
 - **Ribbon:** History (undo and redo arrow buttons), Characters (add,
   import picture), Font (import font, Craft Fonts, Preview…, Spacing…), Draw
   (select, pen, curve, add point, convert, delete point, shape with kind,
-  eraser), Export (TTF, WOFF, WOFF2). The ribbon wraps onto more rows on narrow screens, and
+  eraser), Export (TTF, WOFF, WOFF2, Send to Craft Fonts…). The ribbon wraps onto more rows on narrow screens, and
   a group wraps its own buttons when it alone is wider than the screen.
 - **Status line (under the ribbon):** the tool hint and short messages:
   imports, export result, errors.
@@ -187,7 +188,18 @@ glyphs appended).
   pair list has value fields and ×, and Left / Right / Value / Add pair adds
   a pair. Arrow keys move a focused handle by 10 units (Shift: 1). One drag =
   one undo step; `Ctrl+Z` / `Ctrl+Shift+Z` work inside the dialog.
-- **Start screen:** blank font, or start from a starter set (later).
+  **Send to Craft Fonts…** (Build 7): route 1 shows the Craft Fonts store
+  folder for this system with **Copy store path**, **Download TTF** and
+  **Download WOFF2**; route 2 downloads a ZIP package (TTF, WOFF2, `fonts.css`,
+  `README.txt`) for `xoxide101/craft-fonts`. The dialog shows the package size
+  and the `FontFace` check.
+- **Start screen (Build 7):** opens on the first visit (no saved project in
+  this browser) and from File › Start screen…. Cards for a **blank font** and
+  the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
+  and **Numbers** (0–9, + - = . , : / + space), plus **Open a project or
+  font file…**, **Import from Craft Fonts…** and a short first-steps list. A
+  starter set makes a project with only those glyphs (plus `.notdef`);
+  `+ Character` adds more. Replacing a changed project asks first.
 
 ## 5. Tools
 
@@ -250,6 +262,11 @@ Built in Builds 2–6 (marked ✓); the rest come in later builds.
     the UI marks; pan resets on a new character.
 16. ✓ **Keyboard shortcuts (Build 4):** Help › Keyboard shortcuts (`?`) lists
     every key.
+17. ✓ **Start screen and starter sets (Build 7):** blank font, or a starter
+    set of characters (Caps first, Lowercase, Numbers) to begin with.
+18. ✓ **Send to Craft Fonts (Build 7):** the Craft Fonts store path for this
+    system with a copy button, the font files as downloads, and a ZIP package
+    (TTF, WOFF2, `fonts.css`, `README.txt`) for `xoxide101/craft-fonts`.
 
 ## 6. Export
 
@@ -277,8 +294,13 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 - **Export text:** the status line names the Craft Fonts store as the place
   for the Craft apps: "Craft Fonts" on macOS and Windows, "craft-fonts" under
   `XDG_DATA_HOME` on Linux.
-- **Font package for the Craft apps:** a folder with `.ttf` + `.woff2` and a
-  small `fonts.css` (`@font-face` lines), ready for `xoxide101/craft-fonts`.
+- **Font package for the Craft apps (Build 7, built):** **Send to Craft
+  Fonts…** writes `<family>.zip` with one folder holding `<family>.ttf`,
+  `<family>.woff2`, `fonts.css` (a `@font-face` rule with the TTF and WOFF2
+  sources) and `README.txt` (files, sizes, the three store paths and where to
+  put them), and shows the Craft Fonts store path with a copy button. The
+  page cannot write into the store folder or push to GitHub; the user uploads
+  the ZIP to `xoxide101/craft-fonts` or copies the files into the store.
 
 ## 7. Rules
 
@@ -298,8 +320,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **3** | `.ttf` export with `FontFace` check; TTF/OTF import with source-backed vector editing; Craft Fonts catalog (7 files of `craft-fonts`); designer and licence; Reverse outline; Remove overlap with the plugin clipper | A real font imports, edits on the canvas and exports to a `.ttf` that passes the browser's `FontFace` load |
 | **4** | Desktop chrome: menu bar (File, Edit, View, Tools, Help), ribbon undo/redo arrows, status line under the ribbon, bottom bar with glyph readout and scale (zoom, Fit), canvas zoom and pan, shortcuts and About dialogs | The studio has the usual menu, ribbon, status line and zoom controls; a real glyph zooms and pans on the canvas |
 | **5** | Image and curve tools from VectorCraft: picture guide, Image Trace (6 presets, Threshold, Paths, Corners, Noise, Snap, live preview), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder (Subtract, Intersect, Exclude, Unite), Flip H/V, Rotate 90°. Glyph tools from ABDCraft: cell size, cell copy menu, Preview dialog (Tester, Waterfall, Compare, Guides) | A picture traces to glyph outlines; points can be added, converted and deleted; shapes subtract, intersect and exclude; a glyph copies as character, code point, HTML entity or name; the Preview dialog shows the font in Tester, Waterfall and Compare |
-| **6** (this build) | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
-| 7 | Send to `craft-fonts`; start screen and starter sets; `AGENTS.md` | A new user can make a first font without help |
+| **6** | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
+| **7** (this build) | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
 
 ## 9. Open questions
 
@@ -314,8 +336,11 @@ glyphs are not in the font are skipped. No table when there are no pairs.
    script.
 4. **Font library:** should FontCraft also preview and manage existing fonts,
    or only create new ones? Plan: create first.
-5. **Craft apps:** how a finished font reaches `craft-fonts` — a commit from
-   the studio (it cannot push offline), or a zip download the user uploads.
+5. **Craft apps:** closed in Build 7 — the page cannot write to the store
+   folder or push to GitHub, so **Send to Craft Fonts…** does both routes: it
+   shows the Craft Fonts store path (with a copy button and the font files as
+   downloads) and writes a ZIP package (TTF, WOFF2, `fonts.css`, `README.txt`)
+   that the user uploads to `xoxide101/craft-fonts`.
 6. **Images to trace:** closed in Build 5 — the picture stays for the session
    only and is never saved in the project file (embed it later only if users
    ask for it).

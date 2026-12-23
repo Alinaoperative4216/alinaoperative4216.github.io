@@ -1,0 +1,72 @@
+# AGENTS.md — notes for coding agents
+
+FontCraft is an offline font studio that runs in the browser: draw glyphs,
+import `.ttf`/`.otf` fonts, set spacing and kerning, preview, and export
+`.ttf`, `.woff` and `.woff2` (or send the font to the Craft Fonts store).
+This file is the short guide for an agent that changes code here. Read
+[docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
+product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
+[docs/API-MAP.md](docs/API-MAP.md).
+
+## Layout
+
+The repo root IS the app folder and the live site: GitHub Pages serves `main`
+from the root. There is no build step — plain HTML, CSS and classic JavaScript.
+
+    index.html              the studio shell; holds the ?v= marks and the dialogs
+    css/fontcraft.css       one stylesheet (light and dark colour tokens)
+    js/model.js ... app.js  classic UMD-style scripts (browser global window.FontCraft*,
+                            Node require); tests load the same files
+    js/vendor/              vendored code (polygon clipper, Brotli encoder) — do not edit by hand
+    test/*.test.js          node --test tests, one file per module
+    docs/                   SPEC, HANDOFF, API-MAP, TTF-PLAN
+    build.json, VERSION     build number (revision, build) and one note per build
+    launcher.json           entry for the Craft Hub
+
+## Rules
+
+- `index.html` must open offline by double-click (`file://`): classic scripts
+  only, no ES modules, no network calls. The only fetch is `./build.json` in
+  `loadBuild()`; it fails silently on `file://`, so keep the static fallback
+  values in the HTML (`#build-rev`, `#status-build`, `#about-build`) in step.
+- Keep `build.json`, `VERSION`, `docs/` and the `?v=` marks in `index.html` in
+  step. Bump the `?v=` mark of a script or stylesheet when it changes.
+- One user action = one undo step. Export, save and the Send dialog never
+  change the project. The project stays in this browser unless the user
+  exports or saves it.
+- Simple English, short sentences, in UI text, docs and comments.
+- Build only what the task asks for. No new libraries or tools unless the
+  project already uses them; no framework, no bundler for app code.
+- Do not commit downloads, screenshots or `node_modules`.
+
+## Check
+
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
+             js/craft-fonts.js js/view.js js/woff.js js/spacing.js js/zip.js \
+             js/starter.js js/send.js js/app.js; do node --check "$f"; done
+    npm test
+
+`npm test` runs `node --test` (see `docs/HANDOFF.md` for the test count).
+Run it after changing any module or test. For a UI change, open the page and
+try the flow; in your report say what you checked and what you did not.
+
+## Browser storage
+
+- localStorage `fontcraft.project.v1` — the open project (`serializeFont` JSON)
+- localStorage `fontcraft.ui.v1` — UI marks (`picked, tool, shape, tab, zoom, gridCols, trace`)
+- IndexedDB `fontcraft` → object store `sources` — imported source font bytes
+
+## Ship
+
+1. Make the change in this folder (`apps/fontcraft/` in the Craft workspace;
+   the live repo `xoxide101/fontcraft` holds the same files).
+2. Update `build.json`, `VERSION`, `README.md`, `docs/SPEC.md`,
+   `docs/HANDOFF.md` (state, checks, build history row) and `docs/API-MAP.md`.
+3. Run the checks above.
+4. Commit on `main` with a message `Build N: …` and a short body, and push.
+   GitHub Pages publishes the repo root; poll
+   `https://xoxide101.github.io/fontcraft/build.json` for the new revision.
+5. Put the commit hash in the `docs/HANDOFF.md` build history and commit the
+   docs update.
+
+Never stage or commit the Craft workspace root repo for FontCraft work.

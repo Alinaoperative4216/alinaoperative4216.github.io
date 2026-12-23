@@ -37,6 +37,9 @@
   const View = window.FontCraftView;
   const WOFF = window.FontCraftWOFF;
   const Spacing = window.FontCraftSpacing;
+  const Zip = window.FontCraftZip;
+  const Starter = window.FontCraftStarter;
+  const Send = window.FontCraftSend;
   const $ = function (id) { return document.getElementById(id); };
 
   const PROJECT_KEY = 'fontcraft.project.v1';
@@ -98,6 +101,7 @@
   let traceTimer = 0;
   let editBefore = null;
   let checkFace = null;
+  let sendBuild = null;
   let cellMenuCp = null;
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
@@ -323,7 +327,7 @@
         : need === 'outline' ? shapes < 1
         : false;
     });
-    ['export-ttf', 'export-woff', 'export-woff2'].forEach(function (cmd) {
+    ['export-ttf', 'export-woff', 'export-woff2', 'send'].forEach(function (cmd) {
       const item = document.querySelector('#menubar [data-cmd="' + cmd + '"]');
       if (item) item.disabled = state.busy;
     });
@@ -335,6 +339,7 @@
     {
       label: 'File',
       items: [
+        { label: 'Start screen…', cmd: 'start', hint: 'Start a blank font or a starter set, or open a file' },
         { label: 'New font', cmd: 'new', hint: 'Start a new blank font' },
         { label: 'Open…', keys: 'Ctrl+O', cmd: 'open', hint: 'Open a .fontcraft.json project or a TTF/OTF font file' },
         { label: 'Save', keys: 'Ctrl+S', cmd: 'save', hint: 'Save the project as a .fontcraft.json file' },
@@ -345,7 +350,9 @@
         { sep: true },
         { label: 'Export TTF', cmd: 'export-ttf', hint: 'Write a TrueType (.ttf) font and check that the browser loads it' },
         { label: 'Export WOFF', cmd: 'export-woff', hint: 'Write a WOFF web font (.woff) and check that the browser loads it' },
-        { label: 'Export WOFF2', cmd: 'export-woff2', hint: 'Write a WOFF2 web font (.woff2) and check that the browser loads it' }
+        { label: 'Export WOFF2', cmd: 'export-woff2', hint: 'Write a WOFF2 web font (.woff2) and check that the browser loads it' },
+        { sep: true },
+        { label: 'Send to Craft Fonts…', cmd: 'send', hint: 'Make a package for the Craft Fonts store or the craft-fonts repository' }
       ]
     },
     {
@@ -487,6 +494,8 @@
 
   function runCommand(cmd) {
     switch (cmd) {
+      case 'start': openStartScreen(); break;
+      case 'send': openSend(); break;
       case 'new': newFont(); break;
       case 'open': $('open-file').click(); break;
       case 'save': saveFile(); break;
@@ -712,6 +721,7 @@
   }
 
   function loadSaved() {
+    let saved = false;
     try {
       const ui = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
       if (ui && typeof ui === 'object') {
@@ -734,12 +744,13 @@
       const text = localStorage.getItem(PROJECT_KEY);
       if (text) {
         const font = Model.parseFont(text);
-        if (font) state.font = font;
+        if (font) { state.font = font; saved = true; }
       }
     } catch (err) {
       /* keep the fresh font */
     }
     ensurePicked();
+    return saved;
   }
 
   function fileNameFor(font, ext) {
@@ -768,24 +779,7 @@
 
   function newFont() {
     if (!window.confirm('Start a new blank font? This replaces the project kept in this browser. Imported source fonts stay in this browser.')) return;
-    state.font = Model.createFont({ family: 'Untitled font' });
-    state.source = null;
-    state.srcCps = null;
-    state.working = {};
-    state.guides = {};
-    state.tracePreview = null;
-    state.picked = 65;
-    state.zoom = 1;
-    pan = { x: 0, y: 0 };
-    state.filter = '';
-    state.moreShown = MORE_STEP;
-    $('glyph-search').value = '';
-    past = [];
-    future = [];
-    clearEditState();
-    setTab('characters');
-    afterChange();
-    saveNow();
+    resetProject(Model.createFont({ family: 'Untitled font' }));
     flash('Started a new blank font.');
   }
 
@@ -928,6 +922,195 @@
     }
   }
 
+  // ---- start screen and starter sets (Build 7) ----
+
+  function projectPristine() {
+    if (state.source) return false;
+    const fresh = Model.createFont({ family: state.font.family || 'Untitled font' });
+    return Model.serializeFont(state.font) === Model.serializeFont(fresh);
+  }
+
+  /* Replace the whole project with `font` (new blank, starter set, start
+   * screen). Source fonts in IndexedDB stay where they are. */
+  function resetProject(font) {
+    state.font = font;
+    state.source = null;
+    state.srcCps = null;
+    state.working = {};
+    state.guides = {};
+    state.tracePreview = null;
+    state.picked = 65;
+    state.zoom = 1;
+    pan = { x: 0, y: 0 };
+    state.filter = '';
+    state.moreShown = MORE_STEP;
+    $('glyph-search').value = '';
+    past = [];
+    future = [];
+    clearEditState();
+    ensurePicked();
+    setTab('characters');
+    afterChange();
+    saveNow();
+  }
+
+  function buildStartCards() {
+    const host = $('start-cards');
+    if (!host) return;
+    host.textContent = '';
+    const cards = [{
+      id: 'blank',
+      name: 'Blank font',
+      meta: 'A–Z, a–z, 0–9 and punctuation',
+      note: 'All basic characters, empty and ready to draw. Advance width 600.'
+    }];
+    Starter.SETS.forEach(function (set) {
+      cards.push({ id: set.id, name: set.name, meta: Starter.glyphCount(set) + ' characters', note: set.note });
+    });
+    cards.forEach(function (c) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'start-card';
+      btn.dataset.start = c.id;
+      const name = document.createElement('span');
+      name.className = 'start-card-name';
+      name.textContent = c.name;
+      const meta = document.createElement('span');
+      meta.className = 'start-card-meta';
+      meta.textContent = c.meta;
+      const note = document.createElement('span');
+      note.className = 'start-card-note';
+      note.textContent = c.note;
+      btn.appendChild(name);
+      btn.appendChild(meta);
+      btn.appendChild(note);
+      btn.addEventListener('click', function () { startFrom(c.id); });
+      host.appendChild(btn);
+    });
+  }
+
+  function closeStartScreen() {
+    const dlg = $('start-dialog');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function openStartScreen() {
+    buildStartCards();
+    openDialog('start-dialog');
+  }
+
+  function startFrom(kind) {
+    if (kind === 'open') { closeStartScreen(); $('open-file').click(); return; }
+    if (kind === 'craft') {
+      closeStartScreen();
+      setTab('craft');
+      flash('Pick a font in the Craft Fonts tab and choose Import.');
+      return;
+    }
+    let font = null;
+    let what = '';
+    if (kind === 'blank') {
+      font = Model.createFont({ family: 'Untitled font' });
+      what = 'a new blank font';
+    } else {
+      const set = Starter.find(kind);
+      if (!set) return;
+      font = Starter.fontFor(kind, { family: 'Untitled font' });
+      what = 'the starter set ' + set.name;
+    }
+    if (!projectPristine()) {
+      const ok = window.confirm('Start ' + what + '? This replaces the project kept in this browser. Imported source fonts stay in this browser.');
+      if (!ok) return;
+    }
+    closeStartScreen();
+    resetProject(font);
+    flash(kind === 'blank' ? 'Started a new blank font.' : 'Started ' + what + ' (' + Starter.glyphCount(Starter.find(kind)) + ' characters). Use + Character to add more.');
+  }
+
+  // ---- Send to Craft Fonts dialog (Build 7) ----
+
+  function platformName() {
+    const nav = window.navigator || {};
+    const data = nav.userAgentData && nav.userAgentData.platform ? nav.userAgentData.platform : '';
+    return Send.platformFrom(data || nav.platform || nav.userAgent || '');
+  }
+
+  function sendInfo(ttfBytes, check) {
+    const build = state.build || {};
+    const edited = Object.keys(state.font.glyphs).filter(function (k) { return k !== 'notdef'; }).length;
+    const pairs = Array.isArray(state.font.kerning) ? state.font.kerning.length : 0;
+    const d = new Date();
+    const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return {
+      version: build.version || 1,
+      build: build.build || 7,
+      date: date,
+      ttf: ttfBytes ? ttfBytes.length : undefined,
+      glyphs: edited,
+      pairs: pairs,
+      check: check
+    };
+  }
+
+  async function openSend() {
+    const platform = platformName();
+    $('send-store-path').textContent = Send.storePath(platform);
+    $('send-store-note').textContent = Send.storeNote(platform);
+    $('send-status').textContent = 'Building the font package…';
+    ['send-ttf', 'send-woff2', 'send-zip'].forEach(function (id) { $(id).disabled = true; });
+    sendBuild = null;
+    openDialog('send-dialog');
+    await new Promise(function (r) { setTimeout(r, 30); });
+    try {
+      const base = Send.packageBase(state.font);
+      const ttf = TTF.buildTTF(state.font, { source: state.source || undefined });
+      let woff2 = null;
+      try { woff2 = await WOFF.buildWOFF2(state.font, { sfnt: ttf }); } catch (err) { woff2 = null; }
+      let check = 'not checked';
+      if (typeof FontFace !== 'undefined' && document.fonts) {
+        try {
+          const copy = ttf.buffer.slice(ttf.byteOffset, ttf.byteOffset + ttf.byteLength);
+          const face = new FontFace('FontCraftSendCheck', copy);
+          await face.load();
+          check = 'pass';
+        } catch (err) {
+          check = 'FAILED';
+        }
+      }
+      const info = sendInfo(ttf, check);
+      const files = Send.filesFor(state.font, { ttf: ttf, woff2: woff2 }, info);
+      const zip = Zip.buildZip(files, { now: Date.now() });
+      sendBuild = { base: base, ttf: ttf, woff2: woff2, zip: zip };
+      $('send-ttf').disabled = false;
+      $('send-woff2').disabled = !woff2;
+      $('send-zip').disabled = false;
+      $('send-status').textContent = 'Package ready: ' + zip.length.toLocaleString('en-US') + ' bytes · TTF ' + ttf.length.toLocaleString('en-US') +
+        (woff2 ? ' bytes · WOFF2 ' + woff2.length.toLocaleString('en-US') + ' bytes' : ' bytes · no WOFF2 (no Brotli encoder in this browser)') +
+        ' · fonts.css · README.txt · Font check: ' + check + '.';
+    } catch (err) {
+      $('send-status').textContent = 'The package could not be made: ' + (err && err.message ? err.message : 'unknown error') + '.';
+    }
+  }
+
+  function closeSend() {
+    const dlg = $('send-dialog');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function sendFile(kind) {
+    if (!sendBuild) return;
+    if (kind === 'ttf' && sendBuild.ttf) {
+      downloadBlob(new Blob([sendBuild.ttf], { type: 'font/ttf' }), sendBuild.base + '.ttf');
+      flash('Downloaded ' + sendBuild.base + '.ttf. Put it in the Craft Fonts store.');
+    } else if (kind === 'woff2' && sendBuild.woff2) {
+      downloadBlob(new Blob([sendBuild.woff2], { type: 'font/woff2' }), sendBuild.base + '.woff2');
+      flash('Downloaded ' + sendBuild.base + '.woff2. Put it in the Craft Fonts store.');
+    } else if (kind === 'zip' && sendBuild.zip) {
+      downloadBlob(new Blob([sendBuild.zip], { type: 'application/zip' }), sendBuild.base + '.zip');
+      flash('Downloaded ' + sendBuild.base + '.zip. Upload it to xoxide101/craft-fonts.');
+    }
+  }
+
   // ---- font export: TTF, WOFF and WOFF2 ----
 
   function tableCount(bytes) {
@@ -993,12 +1176,14 @@
       }
     }
     const edited = Object.keys(state.font.glyphs).filter(function (k) { return k !== 'notdef'; }).length;
-    const parts = [edited + (edited === 1 ? ' edited or new glyph' : ' edited or new glyphs')];
+    const parts = [edited.toLocaleString('en-US') + (edited === 1 ? ' glyph' : ' glyphs')];
     const pairs = Array.isArray(state.font.kerning) ? state.font.kerning.length : 0;
     if (pairs) parts.push(pairs + (pairs === 1 ? ' kerning pair' : ' kerning pairs'));
     if (src) parts.push(src.glyphCount.toLocaleString('en-US') + ' source glyphs');
-    const store = 'For the Craft apps, put the file in the Craft Fonts store ("Craft Fonts" on macOS and Windows, "craft-fonts" under XDG_DATA_HOME on Linux).';
-    flash('Exported ' + name + ' · ' + bytes.length.toLocaleString('en-US') + ' bytes · ' + tables + ' tables · ' + parts.join(', ') + ' · Font check: ' + check + '. ' + store, 14000);
+    const short = 'Exported ' + name + ' · ' + bytes.length.toLocaleString('en-US') + ' bytes · ' + tables + ' tables · ' + parts.join(', ') + ' · Font check: ' + check + '.';
+    flash(short + ' For the Craft apps: the Craft Fonts store.', 12000);
+    const line = $('status-left');
+    if (line) line.title = short + ' For the Craft apps, put the file in the Craft Fonts store ("Craft Fonts" on macOS and Windows, "craft-fonts" under XDG_DATA_HOME on Linux).';
   }
 
   // ---- outline tools (vector) ----
@@ -3196,6 +3381,15 @@
   $('export-ttf-btn').addEventListener('click', function () { exportFont('ttf'); });
   $('export-woff-btn').addEventListener('click', function () { exportFont('woff'); });
   $('export-woff2-btn').addEventListener('click', function () { exportFont('woff2'); });
+  $('send-btn').addEventListener('click', openSend);
+  $('start-open').addEventListener('click', function () { startFrom('open'); });
+  $('start-craft').addEventListener('click', function () { startFrom('craft'); });
+  $('start-close').addEventListener('click', closeStartScreen);
+  $('send-close').addEventListener('click', closeSend);
+  $('send-copy-path').addEventListener('click', function () { copyText($('send-store-path').textContent, 'store path'); });
+  $('send-ttf').addEventListener('click', function () { sendFile('ttf'); });
+  $('send-woff2').addEventListener('click', function () { sendFile('woff2'); });
+  $('send-zip').addEventListener('click', function () { sendFile('zip'); });
   $('subtract-btn').addEventListener('click', subtractShape);
   $('intersect-btn').addEventListener('click', intersectShapes);
   $('exclude-btn').addEventListener('click', excludeShapes);
@@ -3519,7 +3713,7 @@
   // ---- start ----
 
   buildMenubar();
-  loadSaved();
+  const hadSaved = loadSaved();
   $('cell-size').value = String(state.gridCols);
   setTab(state.tab);
   renderCraftPanel();
@@ -3527,4 +3721,5 @@
   updateHistoryButtons();
   loadBuild();
   restoreSource(false);
+  if (!hadSaved) openStartScreen();
 })();
