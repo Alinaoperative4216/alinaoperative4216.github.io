@@ -490,8 +490,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | 5 | `260889c` | Image and curve tools from VectorCraft (`storytold/vectorcraft` at `3410d10`): picture guide, Image Trace with the six Black and White presets (`js/trace.js`), Curve tool, Add / Convert / Delete point, handle lines, Simplify, Pathfinder Subtract / Intersect / Exclude, Flip H/V, Rotate 90° (`js/curve.js`, `js/vector.js`). Glyph tools from ABDCraft (`storytold/fontcraft` at `8822ac9`): cell size slider, cell copy menu, Preview dialog with Tester, Waterfall and Compare. Tests 70; `build.json` revision 6, build 5 |
 | docs | `176c285` | Build 5 row added to the build history |
 | 6 | `ab46c82` | WOFF and WOFF2 export (`js/woff.js`, `js/vendor/brotli-encode.js` from npm `brotli` 1.3.3), spacing and kerning dialog (`js/spacing.js`, `kern` table in `js/ttf.js`), Craft Fonts store named in the export text, static `#build-rev` fallback. Tests 83; `build.json` revision 7, build 6 |
-| 7 | PENDING | Start screen and starter sets (`js/starter.js`), Send to Craft Fonts (`js/send.js`, `js/zip.js`, dialog with store path and ZIP package), shorter export flash, fuller `js/woff.js` comment, `AGENTS.md`. Tests 99; `build.json` revision 8, build 7 |
 | docs | `aecf052` | Build 6 row and the Build 6 checks added to the build history |
+| 7 | `1d9c0e3` | Start screen and starter sets (`js/starter.js`), Send to Craft Fonts (`js/send.js`, `js/zip.js`, dialog with store path and ZIP package), shorter export flash, fuller `js/woff.js` comment, `AGENTS.md`. Tests 99; `build.json` revision 8, build 7 |
 
 ## Docs index
 
