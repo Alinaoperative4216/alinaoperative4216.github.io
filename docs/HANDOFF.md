@@ -653,7 +653,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 8 | `263f11c` | OpenType `GPOS` kerning with pair classes next to `kern` (`js/ttf.js`), auto-spacing help in the Spacing dialog (`js/spacing.js`, `js/app.js`), import of `.woff` and `.woff2` (`js/woff.js` `toSfnt`, decoder exported from the vendor bundle, `js/app.js`), `js/sfnt.js` WOFF message. Tests 111; `build.json` revision 9, build 8 |
 | docs | `968b856` | Build 7 row and the Build 7 checks added to the build history |
 | docs | `32295fc` | Build 8 commit recorded in the build history |
-| 9 | PENDING | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
+| 9 | `071c595` | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
 
 ## Docs index
 
