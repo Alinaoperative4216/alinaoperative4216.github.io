@@ -159,6 +159,21 @@ Windows, macOS and Linux.
 `isFixedPitch` 0, the four memory fields 0. Version 3.0 stores no glyph names
 (smaller file); version 2.0 names can come later if an editor needs them.
 
+### Shared base check (ABDCraft = `storytold/fontcraft`)
+
+The ArtCraft FontCraft font manager (`storytold/fontcraft`, Rust) reads the same
+outline tables this plan writes: `head`, `hhea`, `maxp`, `OS/2`, `hmtx`,
+`cmap`, `name`, `post`, `glyf`, `loca`. A FontCraft `.ttf` should therefore
+also open in that app's library and Info tab. Two small additions follow from
+its Info tab (designer, licence):
+
+- Add optional `designer` and `licence` text fields to the font model and
+  project file. When set, write `name` ID 9 (designer) and ID 13 (licence
+description) as UTF-16BE records; when empty, write no record.
+- Name the **Craft Fonts store** in the Export text as the place to put the
+  file: macOS `~/Library/Application Support/Craft Fonts`, Windows
+  `%LOCALAPPDATA%\Craft Fonts`, Linux and the BSDs `$XDG_DATA_HOME/craft-fonts`.
+
 ## 5. Code layout
 
     js/ttf.js            buildTTF(font, options) -> Uint8Array; table writers

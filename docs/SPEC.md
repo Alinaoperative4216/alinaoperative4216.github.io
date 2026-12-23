@@ -21,7 +21,8 @@ Craft apps. The `.ttf` export steps are in [TTF-PLAN.md](TTF-PLAN.md).
 ## 2. The base
 
 FontCraft does **not** grow from the Syncraft board. It is closer to
-**PressCraft** and **ABDCraft**: a studio with a canvas and creation tools.
+**PressCraft** and **ABDCraft** (`storytold/fontcraft`): a studio with a canvas
+and creation tools, plus a font tool.
 
 From the **PressCraft** base (`xoxide101/presscraft`):
 
@@ -34,11 +35,32 @@ From the **PressCraft** base (`xoxide101/presscraft`):
   Craft Hub, screenshots in `docs/`.
 - Classic scripts and one test file run with Node.
 
-From **ABDCraft**: **not confirmed yet.** No public ABDCraft was found: none in
-the Craft workspace, no `abdcraft` repo on GitHub (the user `abdcraft` has 0
-repos), nothing under `xoxide101`. The user has been asked where it lives.
-When it is here, read its base and note which shared parts (canvas engine,
-chrome, anything it does better than PressCraft) FontCraft should take.
+From **ABDCraft** — **confirmed Dec 23, 2026:** its public repo is
+**`storytold/fontcraft`** (ArtCraft's FontCraft, a cross-platform font manager
+for the Craft Apps: Rust + egui, MIT OR Apache-2.0, app id
+`ai.storyteller.fontcraft`). It is a desktop font manager, not a drawing
+studio, and it is external to `xoxide101`. FontCraft takes these shared parts:
+
+- **Craft Fonts store** as the export target: macOS
+  `~/Library/Application Support/Craft Fonts`, Windows
+  `%LOCALAPPDATA%\Craft Fonts`, Linux and the BSDs `$XDG_DATA_HOME/craft-fonts`.
+- **The same outline tables it reads:** `head hhea maxp OS/2 hmtx cmap name
+  post glyf loca`. Build 3 writes exactly this set, so a FontCraft `.ttf` is
+  readable by the browser and by the ArtCraft app. (It also reads CFF, CFF2,
+  GSUB, `kern`; colour tables COLR, sbix, CBDT; and ignores `SVG ` glyphs. It
+does not list a bitmap-only font with no outlines.)
+- **Font facts it shows in Info:** designer, licence, scripts and languages —
+  the same facts our `name` records must carry (designer and licence come in
+  Build 3 when the model gets those fields).
+- **Words for the same views:** Glyphs grid (search by character, code point
+  or glyph name; copy character, code point, HTML entity, glyph name), Info,
+  Waterfall, Tester, Compare (2–6 families, rows or columns) with **Guides**
+  (baseline, x-height, cap-height), and sample text and size in the toolbar.
+- **Web use:** CSS `@font-face` copy and a web font kit with CSS and files
+  (Build 4, with the `.woff2` export).
+
+Its code is Rust desktop code, so no code is copied. Its name FontCraft is
+shared with the ArtCraft app; our repo is `xoxide101/fontcraft`.
 
 From **Syncraft**: only the repo and docs pattern. Repo root = app folder =
 live site; `build.json`, `VERSION`, `?v=` marks; `docs/` with SPEC, HANDOFF
@@ -144,7 +166,9 @@ Built in Build 2 (marked ✓); the rest come in later builds.
 
 ## 9. Open questions
 
-1. **ABDCraft:** where is its base, and which parts should FontCraft share?
+1. **ABDCraft:** closed — it is `storytold/fontcraft`; see §2. Still open:
+   should FontCraft also manage and preview installed fonts like that app (item
+   4), or only create new ones?
 2. **Outlines:** first export is TrueType (quadratic). Add cubic curves and
    `.otf` (CFF) only if a later build needs them.
 3. **WOFF2:** which Brotli encoder to vendor, and its licence and size?

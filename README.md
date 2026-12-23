@@ -54,4 +54,4 @@ Open `index.html` in Chrome or Edge. Double-click works: the page needs no serve
 
 ## How fonts move
 
-Fonts used by the Craft apps live in [xoxide101/craft-fonts](https://github.com/xoxide101/craft-fonts). A later build adds "send to craft-fonts". FontCraft itself lives at [xoxide101/fontcraft](https://github.com/xoxide101/fontcraft) and at <https://xoxide101.github.io/fontcraft/>.
+The studio follows the PressCraft studio pattern (`xoxide101/presscraft`). The font-tool conventions come from ArtCraft's FontCraft font manager, the confirmed ABDCraft base ([storytold/fontcraft](https://github.com/storytold/fontcraft)): the Craft Fonts store, the same ten outline tables, Info facts, view words and web font use — see [docs/SPEC.md](docs/SPEC.md) §2. Fonts used by the Craft apps live in [xoxide101/craft-fonts](https://github.com/xoxide101/craft-fonts). A later build adds "send to craft-fonts". FontCraft itself lives at [xoxide101/fontcraft](https://github.com/xoxide101/fontcraft) and at <https://xoxide101.github.io/fontcraft/>.

@@ -13,7 +13,7 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Live site (the same files) | <https://xoxide101.github.io/fontcraft/> — GitHub Pages serves `main`, repo root |
 | Workspace copy | `apps/fontcraft/` in the Craft workspace |
 | Studio base (read) | <https://github.com/xoxide101/presscraft> — the PressCraft studio pattern |
-| ABDCraft | not confirmed yet: no public repo, no `abdcraft` repo on GitHub (user `abdcraft` has 0 repos), not in the workspace |
+| ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23. Shared parts: Craft Fonts store, Info facts, Glyphs/Guides words, and the 10 tables its reader reads (same set Build 3 writes). See SPEC §2. |
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> |
 
 GitHub Pages serves the same folder that holds the code. There is no build
@@ -152,8 +152,10 @@ root git is a different repo: never stage or commit FontCraft there.
    `FontFace` check, Reverse outline button), wire the TTF button in Export.
 2. **Build 4:** `.woff` (zlib via `CompressionStream('deflate')`), then
    `.woff2` (Brotli — choose an encoder); spacing and kerning tools.
-3. **Confirm ABDCraft:** the user is asked where its base lives; when it is
-   here, read it and note which shared parts FontCraft should take.
+3. **ABDCraft base — done (Dec 23):** the user pointed to
+   `storytold/fontcraft`. Read it and recorded the shared parts in SPEC §2. No
+   code to take (it is Rust/egui desktop code). The Export text for Build 3
+   should name the Craft Fonts store as the place to put the `.ttf`.
 4. **Build 5:** preview specimen, import an existing font, `craft-fonts`
    package.
 
