@@ -186,7 +186,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 1 | `3ac00a4` | Project start: repo, docs, short plan, font model, PressCraft-base studio shell |
 | 2 | `b90577f` | Drawing tools (select, pen with curve handles, rectangle/ellipse, eraser), undo/redo, autosave, Save/Open `.fontcraft.json`, + Character, outline and side-bearing readout, shape helpers in the model |
 | docs | `b6d1d63` | ABDCraft base confirmed as `storytold/fontcraft` (revision 3): SPEC §2 shared parts, TTF plan designer/licence records |
-| 3 | this build | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
+| 3 | `c93c445` | TTF export (`js/ttf.js`) + FontFace check; TTF/OTF import (`js/sfnt.js`) with source-backed vector editing (IndexedDB); Craft Fonts tab (`js/craft-fonts.js`, 7 files of `craft-fonts` at a pinned commit); designer and licence; Reverse outline; Remove overlap with the plugin clipper (`js/vector.js`, `js/vendor/craft-polyclip.js`); search and "More in this font" |
 
 ## Docs index
 
