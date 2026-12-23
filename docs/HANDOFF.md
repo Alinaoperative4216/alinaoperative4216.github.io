@@ -857,7 +857,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `163d197` | Build 9 checks added to the build history |
 | 10 | `9f2bb53` | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
 | docs | `c29df0a` | Build 10 row and the Build 10 checks added to the build history |
-| 11 | `PENDING` | Shift-style studio tools from Shift (github.com/shift-editor/shift): Snap to metrics and points with guides and halo (`js/snap.js`), Handle block (angle and length; `Curve.handleOf`, `Curve.moveHandle`), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate (`js/langs.js`), Appearance themes (`data-theme`, `fontcraft.theme.v1`); `build.json` revision 12, build 11. Tests 168 |
+| 11 | `9a13b81` | Shift-style studio tools from Shift (github.com/shift-editor/shift): Snap to metrics and points with guides and halo (`js/snap.js`), Handle block (angle and length; `Curve.handleOf`, `Curve.moveHandle`), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate (`js/langs.js`), Appearance themes (`data-theme`, `fontcraft.theme.v1`); `build.json` revision 12, build 11. Tests 168 |
 | docs | `PENDING` | Build 11 row and the Build 11 checks added to the build history |
 
 ## Docs index
