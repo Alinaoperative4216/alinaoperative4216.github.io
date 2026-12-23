@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 9).
+Last update: December 23, 2026 (Build 10).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -23,12 +23,13 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/starter.js` | `window.FontCraftStarter` | `require('./js/starter.js')` |
 | `js/send.js` | `window.FontCraftSend` | `require('./js/send.js')` |
 | `js/fontlib.js` | `window.FontCraftLibrary` | `require('./js/fontlib.js')` |
+| `js/clean.js` | `window.FontCraftClean` | `require('./js/clean.js')` |
 | `js/vendor/brotli-encode.js` | `window.FontCraftBrotli`, `window.FontCraftBrotliDecode` (browser only) | — |
 | `js/app.js` | the studio (no global) | — |
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
-starter, send, fontlib, app.
+starter, send, fontlib, clean, app.
 
 ## `js/model.js`
 
@@ -460,6 +461,49 @@ image and files (URL, size, SHA-256). Browser global
   `'sha'`, `'url'` or `'network'`.
 - `errorText(err)` → short reason for the dialog.
 
+## `js/clean.js`
+
+The outline checks and fixes of the FontForge Element menu (Build 10):
+Correct Direction, Add Extrema, Cleanup Glyph, Transform and Validate, on
+FontCraft's TrueType contours (quadratic off-curve nodes, whole font units).
+Browser global `window.FontCraftClean`; Node `require('./js/clean.js')`.
+
+- Constants: `COORD_LIMIT` (16384), `PROBLEM_ORDER` (`['direction',
+  'extremes', 'intersect', 'zero']`), `PROBLEM_LABEL` (text per code),
+  `FIXABLE` (`['zero', 'direction', 'extremes']`).
+- `signedArea(points)` (shoelace; negative = clockwise with y up) and
+  `directionOf(contour)` → `'cw' | 'ccw' | 'none'`.
+- `correctDirection(contours)` → `{ contours, changed }`. Nesting depth by
+  point-in-outline tests; outermost outlines clockwise, the next
+  counter-clockwise, the next clockwise again. Reverses the node order of a
+  contour that is wrong; the input is not changed.
+- `addExtrema(contour)` → `{ nodes, added }`; `addExtremaTo(contours)` →
+  `{ contours, added }`. Splits a quadratic at an interior turn of x or y
+  (t in (0.01, 0.99), at least 0.5 units past both ends) with de Casteljau;
+  points are rounded. A contour with nothing to add comes back unchanged
+  (so implied on-curve points stay implied).
+- `cleanup(contours)` → `{ contours, removed }`. Joins on-curve points on
+  the same spot, turns a quadratic whose control point lies on the chord
+  (within 0.5 units) into a line, drops outlines with no area.
+- `matrix(opts)` → `{ a, b, c, d, e, f }` for `x' = a*x + c*y + e`,
+  `y' = b*x + d*y + f`. `opts`: `scaleX`, `scaleY`, `rotate` (degrees,
+  positive = counter-clockwise), `skewX` (degrees), `moveX`, `moveY`,
+  `originX`, `originY`. Order: scale, skew, rotate, move; the origin stays
+  put.
+- `applyMatrix(contours, m, limit?)` → `{ contours, overflow, mirrored }`.
+  Rounds to whole units; a mirror (determinant below 0) reverses each
+  outline so outer outlines stay clockwise; `overflow` is true when a point
+  lands outside `limit` (default `COORD_LIMIT`).
+- `validateGlyph(glyph)` → problem codes in `PROBLEM_ORDER` for a glyph with
+  an outline (empty glyphs have none): `direction`, `extremes`,
+  `intersect` (outline crosses itself or another outline), `zero`.
+- `validateFont(font)` → `{ total, problems: [{ name, cp, problems }] }`,
+  code point order, notdef first; reads `font.glyphs` only.
+- `fixGlyph(glyph, problems?)` → `{ contours, fixed, removed, changed,
+  added }`. Fixes the fixable codes in the order zero-length pieces,
+  direction, extrema (with a last cleanup); `intersect` is left for a hand
+  fix.
+
 ## `js/app.js` and browser storage
 
 The studio keeps its state inside its own closure (no public bridge yet).
@@ -479,13 +523,15 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–9: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–10: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
 step each). Imported `.woff`/`.woff2` sources are stored unpacked as sfnt
 bytes under the sfnt key. The loaded library list, the open category and the
 running download stay in memory (`library` in `js/app.js`); a font imported
-from the library is stored as its sfnt bytes like a local file. The start
-screen opens when `fontcraft.project.v1` is missing on load and adds no key
-of its own.
+from the library is stored as its sfnt bytes like a local file. Build 10
+adds no key: the Transform fields and the Validate list live in their
+dialogs and follow the project (each command and each Fix is one `mutate`
+step). The start screen opens when `fontcraft.project.v1` is missing on load
+and adds no key of its own.

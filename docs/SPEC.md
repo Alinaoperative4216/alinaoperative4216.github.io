@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v0.9, Build 9 (font and emoji library from the FontCraft app for Android: FontLib fonts and emoji packs, downloads with cancel, mirrors, custom source), December 23, 2026.
+Status: concept v1.0, Build 10 (Element tools from FontForge: Transform, Add extrema, Cleanup glyph, Correct direction, Validate font), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -82,6 +82,32 @@ image tracing and curve editing, as fresh JavaScript (`js/curve.js`,
   one-colour font glyph): gradients, strokes, live shapes, OpenType features,
   variable axes.
 
+From **FontForge** — the user gave `github.com/fontforge/fontforge` on
+Dec 23, 2026 to integrate its features. FontForge is a free desktop font
+editor (GPL-3.0) for Windows, macOS and Linux: it draws and edits outlines,
+runs its Element menu tools (Transform, Add Extrema, Cleanup Glyph, Correct
+Direction, Validate) and writes many font formats. Build 10 takes the
+Element tools that fit a browser editor, as fresh JavaScript (`js/clean.js`;
+no code copied) on FontCraft's own model, history and dialogs:
+
+- **Transform** — scale, rotate, skew and move outlines (picked glyph or
+  all), around the origin or the glyph centre, with an option to scale the
+  advance width.
+- **Add extrema** — a point where a curve reaches its top, bottom, left or
+  right.
+- **Cleanup glyph** — join points on one spot, straight curves become lines,
+  outlines with no area go.
+- **Correct direction** — outer outlines clockwise, the next outlines
+  counter-clockwise, and so on.
+- **Validate** — a dialog that checks the glyphs of the project against the
+  TrueType rules (direction, extrema, crossing outlines, zero-length pieces)
+  and fixes each glyph, or all of them, in one press.
+
+Left out: hinting, OpenType layout tables (GSUB, small caps, superscripts),
+stroke/outline/inline/shadow styles, merging and interpolating fonts, bitmap
+strikes and FontForge's Python scripting. FontCraft stores whole font units,
+so FontForge's “Round to Int” is always done.
+
 From **RipperHybrid FontCraft** — the user asked on Dec 23, 2026 to integrate
 its features: **`RipperHybrid/FontCraft`** (AshBorn; GPL-3.0), a font and
 emoji module for rooted Android phones (Magisk, KernelSU, APatch) with a
@@ -159,7 +185,9 @@ glyphs appended).
   WOFF2, Send to Craft Fonts…), Edit (Undo, Redo,
   Add character…, Delete picked point, Reverse outline, Remove overlap,
   Subtract, Intersect, Exclude, Simplify outline, Flip horizontal, Flip
-  vertical, Rotate 90° clockwise, Spacing and kerning…), View (Zoom in, Zoom
+  vertical, Rotate 90° clockwise, Spacing and kerning…), Element (Transform…,
+  Add extrema, Cleanup glyph, Correct direction, Validate font…), View
+  (Zoom in, Zoom
   out, Fit glyph, Characters tab,
   Craft Fonts tab, Find a character, Preview…), Tools (Select, Pen, Curve,
   Add point, Convert point, Delete point, Rectangle, Ellipse, Erase), Help
@@ -170,7 +198,8 @@ glyphs appended).
   import picture), Font (import font, Craft Fonts, Library…, Preview…,
   Spacing…), Draw
   (select, pen, curve, add point, convert, delete point, shape with kind,
-  eraser), Export (TTF, WOFF, WOFF2, Send to Craft Fonts…). The ribbon wraps onto more rows on narrow screens, and
+  eraser), Element (Transform…, Add extrema, Cleanup, Direction, Validate…),
+  Export (TTF, WOFF, WOFF2, Send to Craft Fonts…). The ribbon wraps onto more rows on narrow screens, and
   a group wraps its own buttons when it alone is wider than the screen.
 - **Status line (under the ribbon):** the tool hint and short messages:
   imports, export result, errors.
@@ -234,7 +263,19 @@ glyphs appended).
   **Download** saves an emoji pack; progress bar, percent and **Cancel** on
   the card; a source row (Auto with mirrors, or a custom JSON URL), Reload,
   **Pick a file on this computer…**, and a footer that stays in view while
-  the card grid scrolls.
+  the card grid scrolls. **Transform…** (Build 10, FontForge Element ›
+  Transform): six fields (Scale X %, Scale Y %, Rotate °, Skew X °, Move X,
+  Move Y), **Apply to** (picked glyph or every glyph with an outline in this
+  project), **Around** (baseline origin or the centre of the glyph) and
+  **Scale the advance width with the glyph**; Apply or Enter in a field
+  applies, the dialog stays open and reports what it did (or why not:
+  nothing to apply, a number is missing, skew past ±79°, points past ±16384
+  units). **Validate font…** (Build 10, FontForge Element › Validate): a
+  summary (`n of N glyphs have problems.` or `No problems found in N
+  glyphs.`), one row per glyph with a problem (glyph name and code point,
+  the problems, **Fix**), **Fix all** and **Close**. Fix repairs direction,
+  curve extremes and zero-length pieces; crossing outlines are left for
+  Edit › Remove overlap or Simplify outline. Each fix is one undo step.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -246,7 +287,7 @@ glyphs appended).
 
 ## 5. Tools
 
-Built in Builds 2–9 (marked ✓); the rest come in later builds.
+Built in Builds 2–10 (marked ✓); the rest come in later builds.
 
 1. ✓ **Select / move:** click a point and drag it; Delete removes it.
 2. ✓ **Pen:** click adds an on-curve point; drag pulls an off-curve handle
@@ -330,6 +371,15 @@ Built in Builds 2–9 (marked ✓); the rest come in later builds.
     then mirrors in priority order) or a custom JSON URL, saved in this
     browser; streamed progress on the card, Cancel, closing the dialog to
     stop, a 25 s stall timer, a 15 s connect limit, size and SHA-256 checks.
+24. ✓ **Transform (Build 10, from FontForge):** scale, rotate, skew and move
+    the outlines of the picked glyph or of all outlined glyphs in the
+    project, around the baseline origin or the glyph centre; whole units;
+    a mirror keeps the winding; the advance width scales with the X scale
+    when asked; a result past ±16384 units is refused.
+25. ✓ **Outline checks and fixes (Build 10, from FontForge):** Add extrema,
+    Cleanup glyph, Correct direction, and Validate font with a problem list,
+    per-glyph Fix and Fix all (direction, curve extremes, zero-length
+    pieces; crossing outlines are named for a hand fix).
 
 ## 6. Export
 
@@ -395,7 +445,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **6** | `.woff` and `.woff2` export; spacing and kerning tools (`kern` table); the Craft Fonts store named in the export text | Spacing and kerning can be set by dragging in the sample strip; a `.woff` and a `.woff2` export pass the browser's `FontFace` load with kerning pairs in the file |
 | **7** | Start screen and starter sets; Send to Craft Fonts (store path + ZIP package); `AGENTS.md` | A new user sees a start screen, can begin from a starter set, and can send the font to the Craft Fonts store or download a package for `craft-fonts` |
 | **8** | OpenType `GPOS` kerning with pair classes next to `kern`; auto-spacing help (side-bearing presets, equal sides, copy advance from the source); import of `.woff` and `.woff2` | A font with kerning exports a `GPOS` `kern` feature that fontTools and OTS read with the same values as `kern`; the Spacing dialog sets side bearings in one press; a `.woff` and a plain-table `.woff2` import with all glyphs |
-| **9** (this build) | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
+| **9** | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
+| **10** (this build) | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
 
 ## 9. Open questions
 
@@ -427,8 +478,9 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 6. **Images to trace:** closed in Build 5 — the picture stays for the session
    only and is never saved in the project file (embed it later only if users
    ask for it).
-7. **Contour direction:** closed in Build 3 — a lone counter-clockwise
-   outline is reversed on export; several contours keep their direction, and
-   the Reverse outline button changes it by hand. **Font store growth:**
+7. **Contour direction:** closed in Build 3 for a lone outline (reversed on
+   export), extended in Build 10 — **Element › Correct direction** and
+   **Validate font…** fix outer outlines and holes in the project, and
+   Reverse outline changes one outline by hand. **Font store growth:**
    imported source fonts stay in IndexedDB (`fontcraft` → `sources`); add a
    cache-size readout and cleanup in a later build.

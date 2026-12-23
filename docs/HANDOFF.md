@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 7).
+Last update: December 23, 2026 (Build 10).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -15,6 +15,7 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Studio base (read) | <https://github.com/xoxide101/presscraft> — the PressCraft studio pattern |
 | ABDCraft base (read) | <https://github.com/storytold/fontcraft> — ArtCraft's FontCraft font manager (Rust, MIT OR Apache-2.0); confirmed by the user Dec 23 at commit `8822ac9`. Shared parts: Craft Fonts store, Info facts, the 10 tables its reader reads (the same set FontCraft writes), and in Build 5 its glyph tools: cell copy (Character, Code Point, HTML Entity, Glyph Name), Tester, Waterfall (size ladder) and Compare with Guides. See SPEC §2. |
 | GeoCraft base chosen by the user (read) | **VectorCraft** <https://github.com/storytold/vectorcraft> at commit `3410d10` — source of the Build 5 image and curve tools: Image Trace (six Black and White presets with the same values, from `crates/trace/src/params.rs`), Curve tool, Add / Convert / Delete anchor point, Simplify, Pathfinder booleans (Subtract, Intersect, Exclude, Unite), Flip, Rotate 90°, handle lines. No code copied (Rust desktop app); `js/curve.js` and `js/trace.js` are fresh JavaScript. |
+| Element tools (read) | <https://github.com/fontforge/fontforge> — FontForge (GPL-3.0): its Element menu (Transform, Add Extrema, Cleanup Glyph, Correct Direction, Validate) is the model for the Build 10 tools; no code copied |
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
@@ -22,25 +23,87 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 9)
+## State of the work (Build 10)
 
-- `build.json`: app `fontcraft`, version 1, revision 10, build 9. The bottom
-  bar reads `Build <build>` (9); the badge reads `v1 · 10`. `#build-rev` has
-  a static fallback (` · 10`), so the revision also shows on `file://`.
-- Tests: 131, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 11, build 10. The bottom
+  bar reads `Build <build>` (10); the badge reads `v1 · 11`. `#build-rev` has
+  a static fallback (` · 11`), so the revision also shows on `file://`.
+- Tests: 154, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
   `ttf` 14, `vector` 8, `curve` 10, `trace` 7, `woff` 10, `spacing` 11,
-  `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `view` 7.
+  `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/fontlib.js`, `js/app.js` at
-  `?v=9`; `js/ttf.js`, `js/woff.js`, `js/spacing.js`,
-  `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`, `js/starter.js`,
-  `js/send.js` at `?v=7`; `js/vector.js`, `js/curve.js`, `js/trace.js` at
-  `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
+- Module `?v=` marks: `css/fontcraft.css`, `js/clean.js`, `js/app.js` at
+  `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`,
+  `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`,
+  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/curve.js`,
+  `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
+- Build 10 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors):
+  - Tests: 154 pass (`test/clean.test.js` 23 new: area and direction, nesting
+    (outer, hole, island), extrema incl. implied on-curve points, cleanup,
+    validation, fixing, matrix/transform, mirror winding, overflow).
+  - Page: 18 scripts, 0 modules; badge `v1 · 11`, `#build-rev` ` · 11`,
+    `#status-build` `Build 10`, `#about-build` `FontCraft v1 · Build 10`;
+    menu bar `File, Edit, Element, View, Tools, Help`; Element menu items
+    `Transform…, Add extrema, Cleanup glyph, Correct direction, Validate
+    font…` (commands `transform, add-extrema, cleanup-glyph,
+    correct-direction, validate`); ribbon groups `History, Characters, Font,
+    Draw, Element, Export`; all five Element buttons found.
+  - Test project (opened with `#open-file`): A = arch without its top point
+    (50,0) ctrl (300,700) (550,0); B = counter-clockwise rectangle with its
+    first point twice; C = bowtie; D = clean rectangle 50..450 × 0..700,
+    advance 600.
+    - Element › Add extrema on A → flash `Added 1 point at curve extremes (1
+      outline, whole units).`; saved A = (50,0) off (175,350) on (300,350)
+      off (425,350) on (550,0).
+    - Validate → `2 of 5 glyphs have problems.…`; rows: `B (U+0042)` —
+      `Outlines in the wrong direction · Zero-length pieces`, Fix on; `C
+      (U+0043)` — `Crossing outlines (fix by hand)`, Fix off.
+    - Fix on B → note `Fixed B (U+0042): removed 1 zero-length point;
+      reversed 1 outline.`, list 1 of 5 (C), saved B = (0,0) (0,700)
+      (400,700) (400,0); Fix all → `Nothing to fix automatically: a crossing
+      outline needs…`; Undo and Redo bring B back to 5 points and to 4.
+  - Element menu on a fresh copy: Cleanup glyph on B → `Cleaned up the
+    outline: removed 1 point (zero-length pieces and straight curves). 1
+    outline kept.`; Correct direction → `Reversed 1 outline: outer outlines
+    run clockwise, holes counter-clockwise.`; again → `Directions are already
+    correct: outer outlines run clockwise, holes counter-clockwise.`; Cleanup
+    again → `Nothing to clean up: no zero-length pieces and no straight
+    curves with control points.`; Add extrema on D → `Every curve already has
+    a point at its own top, bottom, left or right. Nothing to add.`
+  - Transform (D picked, advance 600): dialog opens with `Picked glyph: D · 1
+    outline · 600 units advance. Set values and press Apply.`; Apply with
+    the defaults → `Nothing to apply: these values do not change the
+    outlines.`; 200% × 100% → `Transformed 1 glyph (4 points): scale 200% ×
+    100%, around the baseline origin. Whole font units. Undo puts it back.`,
+    saved D x 100..900, advance 1200; Move X 20000 → `This transform moves
+    points past the ±16384 unit limit (1 glyph). Use smaller values. Nothing
+    changed.`; Move X 0, Rotate 90°, target all → `Transformed 4 glyphs (15
+    points): rotate 90°, around the baseline origin.…`, saved D = (0,100)
+    (-700,100) (-700,900) (0,900), advance 1200; Ctrl+Z in the dialog undoes
+    the rotate (saved D back to 100..900 × 0..700); 150% × 100%, picked
+    glyph, around the centre → `Transformed 1 glyph (4 points): scale 150% ×
+    100%, around the centre of each glyph.…`, saved D x −100..1100, advance
+    1800; empty Scale X → `Enter a number for scale, rotate, skew and
+    move.`; Skew X 85 → `Use a skew between −79° and 79°.`; Enter in a field
+    applies (`Transformed 1 glyph (4 points): move 10, 0 units, around the
+    centre of each glyph.…`).
+  - Clean project (A with its top points, D): Validate → `No problems found
+    in 3 glyphs.` and `Every glyph passes: …`; Fix all → `Nothing to fix: no
+    glyph has a problem.`
+  - 600×900: Validate dialog 16..584 × 253..647, Transform 20..580 ×
+    268..632, no sideways scroll (document 600 px wide); screenshots viewed
+    at 1280×800 and 600×900 (`tmp/fc-b10-validate.png`,
+    `tmp/fc-b10-transform.png`, `tmp/fc-b10-narrow.png`,
+    `tmp/fc-b10-narrow-transform.png`; the tmp files are not committed).
+  - Offline `file://`: 18 scripts, 0 modules, no network requests,
+    `FontCraftClean` loaded, `#build-rev` ` · 11`, Build 10, Element button
+    there, no page errors.
 - Build 9 check (real Chromium in the VM on a local server, 1280×800 and
   600×900; `file://` offline; no page errors except the expected aborted
   requests and the plain `build.json` fetch message):
@@ -293,7 +356,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 9)
+## What the app is (Build 10)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -440,6 +503,27 @@ Built so far:
      `.lib-dialog[open]` is a flex column: `#lib-grid` scrolls
      (`grid-auto-rows: max-content` keeps the rows at full height) and the
      footer stays in view.
+   - **Element tools (Build 10, from FontForge):** `js/clean.js`
+     (`FontCraftClean`: `COORD_LIMIT`, `PROBLEM_ORDER`, `PROBLEM_LABEL`,
+     `FIXABLE`, `signedArea`, `directionOf`, `correctDirection`,
+     `addExtrema`, `addExtremaTo`, `cleanup`, `matrix`, `applyMatrix`,
+     `validateGlyph`, `validateFont`, `fixGlyph`). New menu **Element** (in
+     `MENUS`, between Edit and View): `transform`, `add-extrema`,
+     `cleanup-glyph`, `correct-direction`, `validate`. Ribbon group
+     **Element**: `#transform-btn`, `#extrema-btn`, `#cleanup-btn`,
+     `#direction-btn`, `#validate-btn`. In `js/app.js`: `addExtremaGlyph`,
+     `cleanupGlyph`, `correctDirectionGlyph`, `openTransform`,
+     `applyTransform`, `openValidate`, `renderValidate`, `fixValidateGlyph`,
+     `fixValidateAll`, `glyphLabel`, `validateFixNote`. Dialogs
+     `#transform-dialog` (`#tf-scale-x`, `#tf-scale-y`, `#tf-rotate`,
+     `#tf-skew`, `#tf-move-x`, `#tf-move-y`, `#tf-target`, `#tf-origin`,
+     `#tf-advance`, `#tf-status`, `#tf-apply`, `#tf-close`; Enter in a field
+     applies) and `#validate-dialog` (`#val-summary`, `#val-list` with
+     `.val-row` / `.val-fix`, `#val-note`, `#val-fix-all`, `#val-close`).
+     The model stores whole font units only (`cleanNode` rounds), so every
+     command rounds; Validate covers the glyphs in `font.glyphs` (for an
+     imported font: the glyphs the user opened or changed). Each command and
+     each Fix is one `mutate` step; Fix all is one step for all glyphs.
    - **Preview dialog (Build 5):** `#preview-dialog` with tabs Tester /
      Waterfall / Compare. The preview font is built synchronously with
      `TTF.buildTTF(state.font, { source })` (30 ms timeout) and loaded as
@@ -512,7 +596,10 @@ Not built yet: transformed-`glyf` WOFF2 (export and import), loading the
 Android-only features of RipperHybrid/FontCraft stay in that app and are not
 in this page: system font flashing (Magisk, KernelSU, APatch), the Font +
 Emoji flash queue, the GMS font cleaner, root manager settings, the terminal,
-reboot and the update check. Left out of Build 5 on purpose: VectorCraft's colour and grayscale
+reboot and the update check. From FontForge, hinting, OpenType layout
+tables (GSUB, small caps, superscripts), stroke/outline/inline/shadow
+styles, merging or interpolating fonts, bitmap strikes and its Python
+scripting are not in this page. Left out of Build 5 on purpose: VectorCraft's colour and grayscale
 trace, gradients, strokes, live shapes, OpenType features and variable axes
 (a font glyph here is a single-colour outline); the picture guide is not
 saved in the project file.
@@ -533,11 +620,12 @@ saved in the project file.
     js/starter.js           starter sets for the start screen
     js/send.js              Craft Fonts store paths, fonts.css and README.txt for the package
     js/fontlib.js           FontLib library (RipperHybrid/FontCraft): parse, mirrors, custom source, download with cancel and checks
+    js/clean.js             Element tools (FontForge): direction, curve extremes, cleanup, transform matrix, validation and fixes
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
     js/view.js              zoom and pan math (font box layout on the canvas)
-    js/app.js               the studio: tools, canvas, menus, history, storage, inspector, library dialog, import/export
+    js/app.js               the studio: tools, canvas, menus, history, storage, inspector, library and element dialogs, import/export
     build.json, VERSION     the build number and one note per build
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
@@ -553,6 +641,7 @@ saved in the project file.
     test/starter.test.js    5 tests for js/starter.js
     test/send.test.js       6 tests for js/send.js
     test/fontlib.test.js    20 tests for js/fontlib.js (parse, mirrors, sources, download, cancel, stall)
+    test/clean.test.js      23 tests for js/clean.js (direction, extrema, cleanup, validate, fix, transform)
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -587,7 +676,8 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   Picture guides and the trace preview stay in memory only.
 - `fontcraft.library.v1` — the library source: `{ source: 'auto' | 'custom',
   url }` (Build 9). The loaded library list, the open category and a download
-  stay in memory only.
+  stay in memory only. Build 10 adds no key: the Transform fields and the
+  Validate list live in the dialog and follow the project.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -605,8 +695,8 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
     cd apps/fontcraft
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
-    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 131 tests
+    for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/clean.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
+    npm test                         # node --test: 154 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -617,11 +707,11 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `fontlib.js` and `app.js` are `?v=9`;
-   `ttf.js`, `woff.js`, `spacing.js` and `vendor/brotli-encode.js` are
-   `?v=8`; `zip.js`, `starter.js` and `send.js` are `?v=7`; `vector.js`,
-   `curve.js` and `trace.js` are `?v=5`; `view.js` is `?v=4`; the other
-   modules are `?v=3`).
+   `?v=` mark in `index.html` (CSS, `clean.js` and `app.js` are `?v=10`;
+   `fontlib.js` is `?v=9`; `ttf.js`, `woff.js`, `spacing.js` and
+   `vendor/brotli-encode.js` are `?v=8`; `zip.js`, `starter.js` and `send.js`
+   are `?v=7`; `vector.js`, `curve.js` and `trace.js` are `?v=5`; `view.js`
+   is `?v=4`; the other modules are `?v=3`).
    `AGENTS.md` has the same notes in short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
@@ -656,6 +746,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | 9 | `071c595` | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors and a custom source (`js/fontlib.js`, `js/app.js`, `css/fontcraft.css`, `index.html`), `AGENTS.md` network note. Tests 131; `build.json` revision 10, build 9 |
 | docs | `a9921b4` | Build 9 commit recorded in the build history |
 | docs | `163d197` | Build 9 checks added to the build history |
+| 10 | PENDING | Element tools from FontForge (github.com/fontforge/fontforge): Transform dialog, Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all (`js/clean.js`, `js/app.js`, `css/fontcraft.css`, `index.html`, `test/clean.test.js`). Tests 154; `build.json` revision 11, build 10 |
 
 ## Docs index
 
@@ -674,12 +765,18 @@ root git is a different repo: never stage or commit FontCraft there.
    example `xoxide101/craft-fonts` as a JSON library), a small preview of a
    library font in words before import (after the download), a search box
    for large libraries, and a remember of the last category.
-3. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+3. **Element tools, next steps:** a live preview in the Transform dialog,
+   Add extrema and Cleanup glyph over all outlined glyphs in one press, a
+   problem row in Validate that picks the problem points on the canvas, and
+   a way to pick the glyph to transform from inside the dialog (it is modal
+   today, so pick the glyph first). Hinting and OpenType layout tables (GSUB)
+   are much larger jobs and stay out for now.
+4. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-4. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+5. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-5. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+6. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -688,7 +785,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (131 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (154 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

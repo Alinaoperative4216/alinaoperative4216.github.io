@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=9">
+<link rel="stylesheet" href="css/fontcraft.css?v=10">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,7 +22,7 @@
     <div class="project-name" id="project-name" title="The font project in this browser">Untitled font</div>
     <div class="top-actions">
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 10</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 11</span></span>
     </div>
   </header>
 
@@ -61,6 +61,14 @@
         <option value="ellipse">Ellipse</option>
       </select>
       <button class="btn" type="button" data-tool="erase" aria-pressed="false" title="Remove a point or a whole shape (E)">Erase</button>
+    </div>
+    <div class="ribbon-group">
+      <span class="ribbon-label">Element</span>
+      <button class="btn" type="button" id="transform-btn" title="Scale, turn, slant or move outlines (FontForge Element › Transform)">Transform…</button>
+      <button class="btn" type="button" id="extrema-btn" title="Add a point where a curve reaches its top, bottom, left or right (FontForge Element › Add Extrema)">Add extrema</button>
+      <button class="btn" type="button" id="cleanup-btn" title="Remove zero-length pieces and straight curves with control points (FontForge Element › Cleanup Glyph)">Cleanup</button>
+      <button class="btn" type="button" id="direction-btn" title="Make outer outlines clockwise and holes counter-clockwise (FontForge Element › Correct Direction)">Direction</button>
+      <button class="btn" type="button" id="validate-btn" title="Check every glyph for outline errors (FontForge Element › Validate)">Validate…</button>
     </div>
     <div class="ribbon-group">
       <span class="ribbon-label">Export</span>
@@ -184,7 +192,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 9</span>
+    <span id="status-build">Build 10</span>
   </footer>
 </div>
 
@@ -222,7 +230,7 @@
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
     <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 9</p>
+    <p class="about-build" id="about-build">Build 10</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -301,6 +309,41 @@
     <div class="sp-pairs" id="sp-pairs"></div>
   </section>
   <menu><button class="btn" type="button" id="sp-close">Close</button></menu>
+</dialog>
+
+<dialog class="dialog" id="transform-dialog" aria-labelledby="transform-title">
+  <h2 id="transform-title">Transform</h2>
+  <p class="hint">Scale, turn, slant or move outlines, as Element › Transform in FontForge. Scale is in percent, rotate and skew are in degrees (a positive angle turns counter-clockwise), and move is in font units. The results are whole font units and one Undo step.</p>
+  <div class="tf-grid">
+    <label class="tf-field"><span>Scale X (%)</span><input id="tf-scale-x" type="number" step="1" value="100" min="-1000" max="1000"></label>
+    <label class="tf-field"><span>Scale Y (%)</span><input id="tf-scale-y" type="number" step="1" value="100" min="-1000" max="1000"></label>
+    <label class="tf-field"><span>Rotate (°)</span><input id="tf-rotate" type="number" step="1" value="0" min="-360" max="360"></label>
+    <label class="tf-field"><span>Skew X (°)</span><input id="tf-skew" type="number" step="1" value="0" min="-79" max="79"></label>
+    <label class="tf-field"><span>Move X (units)</span><input id="tf-move-x" type="number" step="10" value="0"></label>
+    <label class="tf-field"><span>Move Y (units)</span><input id="tf-move-y" type="number" step="10" value="0"></label>
+  </div>
+  <div class="pv-controls">
+    <label class="pv-ctl"><span>Apply to</span><select id="tf-target"><option value="glyph">Picked glyph</option><option value="all">Every glyph with an outline in this project</option></select></label>
+    <label class="pv-ctl"><span>Around</span><select id="tf-origin"><option value="origin">Baseline origin (0, 0)</option><option value="centre">Centre of the glyph</option></select></label>
+    <label class="check"><input type="checkbox" id="tf-advance" checked><span>Scale the advance width with the glyph</span></label>
+  </div>
+  <p class="hint" id="tf-status" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="tf-apply">Apply</button>
+    <button class="btn" type="button" id="tf-close">Close</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="validate-dialog" aria-labelledby="validate-title">
+  <h2 id="validate-title">Validate font</h2>
+  <p class="hint">Like Element › Validate in FontForge. Each glyph in this project is checked against the TrueType rules: outer outlines clockwise, holes counter-clockwise, a point where each curve reaches its top, bottom, left or right, no zero-length pieces, and no outline that crosses itself or another outline. In an imported font, only the glyphs you have changed are in the project and checked. FontCraft stores whole font units, so FontForge's “Round to Int” is always done.</p>
+  <p class="pv-status" id="val-summary" role="status"></p>
+  <div class="val-list" id="val-list"></div>
+  <p class="hint val-note" id="val-note" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="val-fix-all" title="Fix every glyph that has a fixable problem: direction, curve extremes and zero-length pieces">Fix all</button>
+    <button class="btn" type="button" id="val-close">Close</button>
+  </menu>
 </dialog>
 
 <dialog class="dialog dialog-wide" id="start-dialog" aria-labelledby="start-title">
@@ -394,6 +437,7 @@
 <script src="js/starter.js?v=7"></script>
 <script src="js/send.js?v=7"></script>
 <script src="js/fontlib.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/clean.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

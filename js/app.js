@@ -25,7 +25,10 @@
  * auto-spacing help in the Spacing dialog, .woff/.woff2 import. Build 9: the
  * font library dialog (js/fontlib.js) — FontLib fonts and emoji packs with
  * previews, downloads with progress and cancel, mirror fallback, a custom
- * library URL, and import of a font into the studio.
+ * library URL, and import of a font into the studio. Build 10: the Element
+ * menu and ribbon group from FontForge's Element menu (js/clean.js) —
+ * Transform, Add extrema, Cleanup glyph, Correct direction, and Validate
+ * font with per-glyph and Fix all repairs.
  *
  * Imported fonts stay in the browser (IndexedDB) as the source. The project
  * holds only the glyphs you open for editing or add; TTF export merges the
@@ -39,6 +42,7 @@
   const TTF = window.FontCraftTTF;
   const Vector = window.FontCraftVector;
   const Curve = window.FontCraftCurve;
+  const Clean = window.FontCraftClean;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -400,6 +404,18 @@
       ]
     },
     {
+      label: 'Element',
+      items: [
+        { label: 'Transform…', cmd: 'transform', hint: 'Scale, turn, slant or move outlines (FontForge Element › Transform)' },
+        { sep: true },
+        { label: 'Add extrema', cmd: 'add-extrema', need: 'outline', hint: 'Add a point where a curve reaches its top, bottom, left or right' },
+        { label: 'Cleanup glyph', cmd: 'cleanup-glyph', need: 'outline', hint: 'Remove zero-length pieces and straight curves with control points' },
+        { label: 'Correct direction', cmd: 'correct-direction', need: 'outline', hint: 'Make outer outlines clockwise and holes counter-clockwise' },
+        { sep: true },
+        { label: 'Validate font…', cmd: 'validate', hint: 'Check every glyph for outline errors (FontForge Element › Validate)' }
+      ]
+    },
+    {
       label: 'View',
       items: [
         { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
@@ -524,6 +540,11 @@
       case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
       case 'library': openLibrary(); break;
+      case 'transform': openTransform(); break;
+      case 'add-extrema': addExtremaGlyph(); break;
+      case 'cleanup-glyph': cleanupGlyph(); break;
+      case 'correct-direction': correctDirectionGlyph(); break;
+      case 'validate': openValidate(); break;
       case 'export-ttf': exportFont('ttf'); break;
       case 'export-woff': exportFont('woff'); break;
       case 'export-woff2': exportFont('woff2'); break;
@@ -1648,6 +1669,285 @@
     state.active = null;
     afterChange();
     flash('Turned the outlines a quarter turn clockwise around their centre.', 4000);
+  }
+
+  // ---- Element tools (FontForge: Element menu) ----
+
+  function addExtremaGlyph() {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to add points to.');
+      return;
+    }
+    const res = Clean.addExtremaTo(glyph.contours);
+    if (!res.added) {
+      flash('Every curve already has a point at its own top, bottom, left or right. Nothing to add.', 4500);
+      return;
+    }
+    mutate(function () { glyph.contours = res.contours; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Added ' + res.added + (res.added === 1 ? ' point' : ' points') + ' at curve extremes (' + res.contours.length + (res.contours.length === 1 ? ' outline' : ' outlines') + ', whole units).', 5500);
+  }
+
+  function cleanupGlyph() {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to clean up.');
+      return;
+    }
+    const res = Clean.cleanup(glyph.contours);
+    if (!res.removed) {
+      flash('Nothing to clean up: no zero-length pieces and no straight curves with control points.', 4500);
+      return;
+    }
+    mutate(function () { glyph.contours = res.contours; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Cleaned up the outline: removed ' + res.removed + (res.removed === 1 ? ' point' : ' points') + ' (zero-length pieces and straight curves). ' + (res.contours.length ? res.contours.length + (res.contours.length === 1 ? ' outline' : ' outlines') + ' kept.' : 'No outline was left.'), 5500);
+  }
+
+  function correctDirectionGlyph() {
+    const glyph = editableGlyph();
+    if (!glyph || !glyph.contours.length) {
+      flash('This glyph has no outline to turn.');
+      return;
+    }
+    const res = Clean.correctDirection(glyph.contours);
+    if (!res.changed) {
+      flash('Directions are already correct: outer outlines run clockwise, holes counter-clockwise.', 4500);
+      return;
+    }
+    mutate(function () { glyph.contours = res.contours; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    flash('Reversed ' + res.changed + (res.changed === 1 ? ' outline' : ' outlines') + ': outer outlines run clockwise, holes counter-clockwise.', 4500);
+  }
+
+  function fieldNumber(id) {
+    const raw = $(id).value.trim();
+    if (raw === '') return NaN;
+    const v = Number(raw);
+    return Number.isFinite(v) ? v : NaN;
+  }
+
+  function openTransform() {
+    const glyph = currentGlyph();
+    const status = $('tf-status');
+    if (glyph && glyph.contours.length) {
+      status.textContent = 'Picked glyph: ' + glyph.name + ' · ' + glyph.contours.length + (glyph.contours.length === 1 ? ' outline' : ' outlines') + ' · ' + glyph.advance + ' units advance. Set values and press Apply.';
+    } else if (glyph) {
+      status.textContent = 'Picked glyph: ' + glyph.name + ' (no outline yet). Draw an outline first, or apply to every glyph with an outline.';
+    } else {
+      status.textContent = 'No glyph is picked.';
+    }
+    openDialog('transform-dialog');
+  }
+
+  /* FontForge Element > Transform: scale, rotate, skew and move. Applied to
+   * the picked glyph or to every project glyph with an outline, around the
+   * baseline origin or the centre of each glyph, as one undo step. */
+  function applyTransform() {
+    const status = $('tf-status');
+    const opts = {
+      scaleX: fieldNumber('tf-scale-x') / 100,
+      scaleY: fieldNumber('tf-scale-y') / 100,
+      rotate: fieldNumber('tf-rotate'),
+      skewX: fieldNumber('tf-skew'),
+      moveX: fieldNumber('tf-move-x'),
+      moveY: fieldNumber('tf-move-y')
+    };
+    if (!Number.isFinite(opts.scaleX) || !Number.isFinite(opts.scaleY) || !Number.isFinite(opts.rotate) ||
+        !Number.isFinite(opts.skewX) || !Number.isFinite(opts.moveX) || !Number.isFinite(opts.moveY)) {
+      status.textContent = 'Enter a number for scale, rotate, skew and move.';
+      return;
+    }
+    if (Math.abs(opts.skewX) >= 80) {
+      status.textContent = 'Use a skew between −79° and 79°.';
+      return;
+    }
+    if (opts.scaleX === 1 && opts.scaleY === 1 && opts.rotate === 0 && opts.skewX === 0 && opts.moveX === 0 && opts.moveY === 0) {
+      status.textContent = 'Nothing to apply: these values do not change the outlines.';
+      return;
+    }
+    const all = $('tf-target').value === 'all';
+    const scaleAdvance = $('tf-advance').checked;
+    const aroundCentre = $('tf-origin').value === 'centre';
+    let glyphs;
+    if (all) {
+      glyphs = Model.glyphList(state.font);
+    } else {
+      const g = editableGlyph();
+      glyphs = g ? [g] : [];
+    }
+    const work = glyphs.filter(function (g) { return g.contours && g.contours.length; });
+    if (!work.length) {
+      status.textContent = all
+        ? 'No glyph in this project has an outline to transform.'
+        : 'The picked glyph has no outline to transform.';
+      return;
+    }
+    const plans = [];
+    let overflow = 0;
+    for (const glyph of work) {
+      let ox = 0, oy = 0;
+      if (aroundCentre) {
+        const b = Model.glyphBounds(glyph);
+        ox = (b.xMin + b.xMax) / 2;
+        oy = (b.yMin + b.yMax) / 2;
+      }
+      const m = Clean.matrix({
+        scaleX: opts.scaleX, scaleY: opts.scaleY, rotate: opts.rotate, skewX: opts.skewX,
+        moveX: opts.moveX, moveY: opts.moveY, originX: ox, originY: oy
+      });
+      const res = Clean.applyMatrix(glyph.contours, m, Model.LIMITS.coordinate);
+      if (res.overflow) { overflow++; continue; }
+      const advance = scaleAdvance
+        ? Math.max(0, Math.min(Model.LIMITS.advance, Math.round(glyph.advance * Math.abs(opts.scaleX))))
+        : glyph.advance;
+      plans.push({ glyph: glyph, contours: res.contours, advance: advance });
+    }
+    if (overflow) {
+      status.textContent = 'This transform moves points past the ±' + Model.LIMITS.coordinate + ' unit limit (' + overflow + (overflow === 1 ? ' glyph' : ' glyphs') + '). Use smaller values. Nothing changed.';
+      return;
+    }
+    let changed = 0, points = 0;
+    mutate(function () {
+      for (const plan of plans) {
+        if (plan.glyph.advance === plan.advance && JSON.stringify(plan.glyph.contours) === JSON.stringify(plan.contours)) continue;
+        plan.glyph.contours = plan.contours;
+        plan.glyph.advance = plan.advance;
+        changed++;
+        points += plan.contours.reduce(function (n, c) { return n + c.length; }, 0);
+      }
+    });
+    if (!changed) {
+      status.textContent = 'Nothing changed: these values leave the outlines as they are.';
+      return;
+    }
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    const parts = [];
+    if (opts.scaleX !== 1 || opts.scaleY !== 1) parts.push('scale ' + Math.round(opts.scaleX * 1000) / 10 + '% × ' + Math.round(opts.scaleY * 1000) / 10 + '%');
+    if (opts.rotate) parts.push('rotate ' + opts.rotate + '°');
+    if (opts.skewX) parts.push('skew ' + opts.skewX + '°');
+    if (opts.moveX || opts.moveY) parts.push('move ' + opts.moveX + ', ' + opts.moveY + ' units');
+    status.textContent = 'Transformed ' + changed + (changed === 1 ? ' glyph' : ' glyphs') + ' (' + points + ' points): ' + parts.join(', ') +
+      (aroundCentre ? ', around the centre of each glyph' : ', around the baseline origin') +
+      '. Whole font units. Undo puts it back.';
+  }
+
+  function glyphLabel(name, cp) {
+    if (cp === null || cp === undefined) return name || 'notdef';
+    return name + ' (U+' + cp.toString(16).toUpperCase().padStart(4, '0') + ')';
+  }
+
+  /* FontForge Element > Validate: list the project glyphs that break the
+   * TrueType rules, with a Fix button for each glyph and Fix all. */
+  function renderValidate() {
+    const result = Clean.validateFont(state.font);
+    const summary = $('val-summary');
+    const list = $('val-list');
+    list.textContent = '';
+    if (!result.total) {
+      summary.textContent = 'This project has no glyphs to check.';
+      return;
+    }
+    if (!result.problems.length) {
+      summary.textContent = 'No problems found in ' + result.total + (result.total === 1 ? ' glyph' : ' glyphs') + '.';
+      const p = document.createElement('p');
+      p.className = 'hint val-empty';
+      p.textContent = 'Every glyph passes: outer outlines clockwise, holes counter-clockwise, a point at each curve extreme, no zero-length pieces and no crossing outlines.';
+      list.appendChild(p);
+      return;
+    }
+    summary.textContent = result.problems.length + ' of ' + result.total + ' glyphs ' + (result.problems.length === 1 ? 'has' : 'have') + ' problems. Fix repairs direction, curve extremes and zero-length pieces; a crossing outline needs Edit › Remove overlap or Simplify outline.';
+    result.problems.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'val-row';
+      row.dataset.glyph = item.name;
+      const info = document.createElement('div');
+      info.className = 'val-info';
+      const title = document.createElement('div');
+      title.className = 'val-name';
+      title.textContent = glyphLabel(item.name, item.cp);
+      info.appendChild(title);
+      const probs = document.createElement('div');
+      probs.className = 'val-probs';
+      probs.textContent = item.problems.map(function (code) { return Clean.PROBLEM_LABEL[code] || code; }).join(' · ');
+      info.appendChild(probs);
+      row.appendChild(info);
+      const fixable = item.problems.some(function (code) { return Clean.FIXABLE.indexOf(code) >= 0; });
+      const btn = document.createElement('button');
+      btn.className = 'btn val-fix';
+      btn.type = 'button';
+      btn.textContent = 'Fix';
+      btn.disabled = !fixable;
+      btn.title = fixable ? 'Fix the direction, curve extremes and zero-length pieces of this glyph' : 'This problem needs a hand fix';
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  function openValidate() {
+    $('val-note').textContent = '';
+    renderValidate();
+    openDialog('validate-dialog');
+  }
+
+  function validateFixNote(label, res) {
+    const parts = [];
+    if (res.fixed.indexOf('zero') >= 0) parts.push('removed ' + res.removed + (res.removed === 1 ? ' zero-length point' : ' zero-length points'));
+    if (res.fixed.indexOf('direction') >= 0) parts.push('reversed ' + res.changed + (res.changed === 1 ? ' outline' : ' outlines'));
+    if (res.fixed.indexOf('extremes') >= 0) parts.push('added ' + res.added + (res.added === 1 ? ' point at a curve extreme' : ' points at curve extremes'));
+    return 'Fixed ' + label + ': ' + parts.join('; ') + '.';
+  }
+
+  function fixValidateGlyph(name) {
+    const glyph = state.font.glyphs[name];
+    if (!glyph) return;
+    const problems = Clean.validateGlyph(glyph);
+    const res = Clean.fixGlyph(glyph, problems);
+    if (!res.fixed.length) {
+      $('val-note').textContent = 'Nothing to fix automatically in ' + glyphLabel(glyph.name, glyph.cp) + '.';
+      return;
+    }
+    const label = glyphLabel(glyph.name, glyph.cp);
+    mutate(function () { glyph.contours = res.contours; });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    renderValidate();
+    $('val-note').textContent = validateFixNote(label, res);
+  }
+
+  function fixValidateAll() {
+    const result = Clean.validateFont(state.font);
+    const plans = [];
+    for (const item of result.problems) {
+      const glyph = state.font.glyphs[item.name];
+      if (!glyph) continue;
+      const res = Clean.fixGlyph(glyph, item.problems);
+      if (res.fixed.length) plans.push({ glyph: glyph, res: res });
+    }
+    if (!plans.length) {
+      $('val-note').textContent = result.problems.length
+        ? 'Nothing to fix automatically: a crossing outline needs Edit › Remove overlap or Simplify outline (unless the outline crosses itself, which needs a hand edit).'
+        : 'Nothing to fix: no glyph has a problem.';
+      return;
+    }
+    mutate(function () {
+      for (const plan of plans) plan.glyph.contours = plan.res.contours;
+    });
+    state.selected = null;
+    state.active = null;
+    afterChange();
+    renderValidate();
+    $('val-note').textContent = 'Fixed ' + plans.length + (plans.length === 1 ? ' glyph' : ' glyphs') + ' (direction, curve extremes, zero-length pieces). Undo puts it back.';
   }
 
   // ---- left panel: tabs, search, character grid, Craft Fonts ----
@@ -3740,6 +4040,27 @@
   $('trace-btn').addEventListener('click', traceNow);
   $('preview-btn').addEventListener('click', openPreview);
   $('spacing-btn').addEventListener('click', openSpacing);
+  $('transform-btn').addEventListener('click', openTransform);
+  $('extrema-btn').addEventListener('click', addExtremaGlyph);
+  $('cleanup-btn').addEventListener('click', cleanupGlyph);
+  $('direction-btn').addEventListener('click', correctDirectionGlyph);
+  $('validate-btn').addEventListener('click', openValidate);
+  $('tf-apply').addEventListener('click', applyTransform);
+  $('tf-close').addEventListener('click', function () { $('transform-dialog').close(); });
+  $('transform-dialog').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      applyTransform();
+    }
+  });
+  $('val-fix-all').addEventListener('click', fixValidateAll);
+  $('val-close').addEventListener('click', function () { $('validate-dialog').close(); });
+  $('val-list').addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('.val-fix') : null;
+    if (!btn || btn.disabled) return;
+    const row = btn.closest('.val-row');
+    if (row && row.dataset.glyph) fixValidateGlyph(row.dataset.glyph);
+  });
   $('import-font-btn').addEventListener('click', function () { $('font-file').click(); });
   $('font-file').addEventListener('change', function () { importFontFile($('font-file')); });
   $('export-ttf-btn').addEventListener('click', function () { exportFont('ttf'); });

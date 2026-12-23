@@ -5,7 +5,10 @@ import `.ttf`/`.otf` fonts, set spacing and kerning, preview, and export
 `.ttf`, `.woff` and `.woff2` (or send the font to the Craft Fonts store).
 The **Library…** dialog browses the FontLib fonts and emoji packs (from the
 FontCraft app for Android, `RipperHybrid/FontCraft`) and imports fonts; it
-needs a network link, so it loads only when the user opens it.
+needs a network link, so it loads only when the user opens it. The **Element**
+menu and ribbon group (FontForge's Element tools: Transform, Add extrema,
+Cleanup glyph, Correct direction, Validate font) live in `js/clean.js` and
+work offline.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -47,8 +50,8 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 ## Check
 
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
-             js/craft-fonts.js js/fontlib.js js/view.js js/woff.js js/spacing.js \
-             js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
+             js/craft-fonts.js js/fontlib.js js/clean.js js/view.js js/woff.js \
+             js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
 
 `npm test` runs `node --test` (see `docs/HANDOFF.md` for the test count).
