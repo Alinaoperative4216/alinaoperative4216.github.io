@@ -569,8 +569,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `aecf052` | Build 6 row and the Build 6 checks added to the build history |
 | 7 | `1d9c0e3` | Start screen and starter sets (`js/starter.js`), Send to Craft Fonts (`js/send.js`, `js/zip.js`, dialog with store path and ZIP package), shorter export flash, fuller `js/woff.js` comment, `AGENTS.md`. Tests 99; `build.json` revision 8, build 7 |
 | 8 | `263f11c` | OpenType `GPOS` kerning with pair classes next to `kern` (`js/ttf.js`), auto-spacing help in the Spacing dialog (`js/spacing.js`, `js/app.js`), import of `.woff` and `.woff2` (`js/woff.js` `toSfnt`, decoder exported from the vendor bundle, `js/app.js`), `js/sfnt.js` WOFF message. Tests 111; `build.json` revision 9, build 8 |
-| docs | `32295fc` | Build 8 row and the Build 8 checks added to the build history; README, SPEC, API-MAP, VERSION and the `?v=8` marks updated |
 | docs | `968b856` | Build 7 row and the Build 7 checks added to the build history |
+| docs | `32295fc` | Build 8 commit recorded in the build history |
 
 ## Docs index
 
