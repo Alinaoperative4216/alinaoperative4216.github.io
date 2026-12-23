@@ -967,7 +967,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `c29df0a` | Build 10 row and the Build 10 checks added to the build history |
 | 11 | `9a13b81` | Shift-style studio tools from Shift (github.com/shift-editor/shift): Snap to metrics and points with guides and halo (`js/snap.js`), Handle block (angle and length; `Curve.handleOf`, `Curve.moveHandle`), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate (`js/langs.js`), Appearance themes (`data-theme`, `fontcraft.theme.v1`); `build.json` revision 12, build 11. Tests 168 |
 | docs | `e6b0f34` | Build 11 row and the Build 11 checks added to the build history |
-| 12 | `PENDING` | Font manager studio tools from ZFontManager (github.com/TheHolyOneZ/ZFontManager): command palette (`js/palette.js`), specimen sheet PNG export (`js/specimen.js`), character map, accent colour and interface font (`js/style.js`, `fontcraft.appearance.v1`); `build.json` revision 13, build 12. Tests 184 |
+| 12 | `70feede` | Font manager studio tools from ZFontManager (github.com/TheHolyOneZ/ZFontManager): command palette (`js/palette.js`), specimen sheet PNG export (`js/specimen.js`), character map, accent colour and interface font (`js/style.js`, `fontcraft.appearance.v1`); `build.json` revision 13, build 12. Tests 184 |
 | docs | `PENDING` | Build 12 row and the Build 12 checks added to the build history |
 
 ## Docs index
