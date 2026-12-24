@@ -857,10 +857,24 @@
   // ---- OS/2 ----
 
   function readOs2(bytes, tab) {
-    const out = { weight: 400, bold: false, italic: false, typoAscender: null, typoDescender: null, xHeight: null, capHeight: null };
+    const out = {
+      weight: 400, bold: false, italic: false, typoAscender: null, typoDescender: null, xHeight: null, capHeight: null,
+      fsType: null, panose: [], vendorId: ''
+    };
     if (!tab || tab.length < 78) return out;
     const o = tab.offset;
     out.weight = u16(bytes, o + 4);
+    out.fsType = u16(bytes, o + 8);
+    // Build 16: PANOSE (10 bytes at offset 32) and the vendor ID (4 ASCII characters at offset 58).
+    const pan = [];
+    for (let i = 0; i < 10; i++) pan.push(bytes[o + 32 + i] || 0);
+    out.panose = pan;
+    let vid = '';
+    for (let i = 0; i < 4; i++) {
+      const c = bytes[o + 58 + i];
+      if (c >= 32 && c < 127) vid += String.fromCharCode(c);
+    }
+    out.vendorId = vid.trim();
     const sel = u16(bytes, o + 62);
     out.italic = !!(sel & 0x0001);
     out.bold = !!(sel & 0x0020);
@@ -985,6 +999,16 @@
       postScriptName: names[6] || '',
       designer: names[9] || '',
       licence: names[13] || '',
+      // Build 16: the extra name records and OS/2 facts of Font Manager's Properties and License tabs.
+      copyright: names[0] || '',
+      description: names[10] || '',
+      vendor: names[8] || '',
+      vendorUrl: names[11] || '',
+      designerUrl: names[12] || '',
+      licenceUrl: names[14] || '',
+      fsType: os2.fsType,
+      panose: os2.panose,
+      vendorId: os2.vendorId,
       version: version,
       bold: os2.bold,
       italic: os2.italic,

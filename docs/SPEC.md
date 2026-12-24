@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 15 (font set tools from FontWizard: project backups, preflight checks, copying characters from the source font), Build 14 (Typestash library tools: preview presets with script samples, Scripts coverage, glyph details in the character map), Build 13 (font manager utility tools from Font Manager) and Build 12 (font manager studio tools from ZFontManager), December 24, 2026.
+Status: concept v1.0, Build 16 (Font Manager metadata, licence and character map search tools), Build 15 (font set tools from FontWizard: project backups, preflight checks, copying characters from the source font), Build 14 (Typestash library tools: preview presets with script samples, Scripts coverage, glyph details in the character map), Build 13 (font manager utility tools from Font Manager) and Build 12 (font manager studio tools from ZFontManager), December 24, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -276,6 +276,32 @@ Windows (registry, WinSxS, admin rights, restart), the style-slot weight
 cards and identity transplant, the Local Fonts folder, the Fetch Fonts cloud
 catalog, and the Apply Changes / Restore Original Fonts of the system fonts.
 
+From **Font Manager** again — the user gave `github.com/FontManager/font-manager`
+again on Dec 24, 2026. Build 16 takes three more parts as fresh JavaScript
+(`js/fontinfo.js`, `js/cmfind.js`, `js/sfnt.js`, `js/app.js`; no code copied):
+
+- **Licence type** — `licenceType(licence, copyright, url)` matches keywords
+  in the licence text, the copyright notice and the licence URL against 13
+  licences in match order (first match wins; otherwise `Unknown License`),
+  as the License tab of Font Manager does. Font properties gains a Licence
+  type row for the project and for the source font.
+- **Extra source font facts** — `js/sfnt.js` reads name records 0 (copyright),
+  8 (vendor), 10 (description), 11 (vendor URL), 12 (designer URL) and 14
+  (licence URL), the OS/2 `fsType` embedding bits and the PANOSE family kind;
+  the Source font table lists them (Designer URL, Vendor, Licence type,
+  Licence URL, Copyright, Description, Embedding, Family kind).
+- **Character map search** — the **Find** field of the character map: decimal
+  (`#65`, `&#65`), hex (`U+0041`, `0x41`, `&#x41`, a bare hex code point of
+  3–6 digits), a single character, or a glyph-name substring; Enter copies
+  and picks the first match; the search works on top of the language filter
+  and a status line says how many characters match.
+
+Not taken from Font Manager in Build 16: installing, activating or removing
+fonts on the computer, watched folders, font directories, the Google Fonts
+catalog, collections, font sources, substitutions, desktop settings, the 128
+orthography data files (FontCraft keeps its 22 languages), and the Unicode
+character name table (search uses glyph names).
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -529,6 +555,39 @@ canvas follows the accent (`theme()`).
   (registry, WinSxS, admin rights, restart), the style-slot weight cards,
   the Local Fonts folder, the Fetch Fonts cloud catalog and identity
   transplant.
+- **Font Manager metadata, licence and character map search tools (Build
+  16, from Font Manager):** `js/fontinfo.js` (`FontCraftFontInfo`):
+  `LICENCES` (13 ordered entries `{ id, name, url, words }`),
+  `UNKNOWN` (`Unknown License`), `FAMILY_KINDS` (`Any`, `No Fit`, `Text and
+  Display`, `Script`, `Decorative`, `Pictorial`), `firstUrl(text)`,
+  `licenceType(licence, copyright, url)` → null (all three empty) or
+  `{ id, name, url }`, `embedding(fsType)` → `Installable embedding`,
+  `Restricted license embedding`, `Preview & print embedding` or `Editable
+  embedding`, with `; no subsetting` (preview and editable levels) and
+  `; bitmap embedding only` when those bits are set (the least restrictive
+  bit wins), and `familyKind(panose)` → the name of the first PANOSE byte.
+  `js/sfnt.js` reads name IDs 0, 8, 10, 11, 12 and 14, and the OS/2 table:
+  `fsType` (offset 8), `panose` (10 bytes at offset 32) and `vendorId`
+  (`achVendID`, 4 characters at offset 58); `SfntFont` gains `copyright`,
+  `description`, `vendor`, `vendorUrl`, `designerUrl`, `licenceUrl`, `fsType`,
+  `panose` and `vendorId`. The Project table of `#properties-dialog` adds a
+  **Licence type** row (after Licence); the Source font table lists Designer
+  URL, Vendor, Licence type, Licence URL, Copyright and Description when
+  present, Outlines, Embedding and `Family kind` (`Text and Display (PANOSE
+  2 0 0 0 0 0 0 0 0 0)`, always when the font has PANOSE data), Glyphs, Units
+  per em, File size and Tables. `js/cmfind.js` (`FontCraftCharmapFind`):
+  `parse(raw)` → `{ text, kind: 'empty' | 'code' | 'character' | 'name' |
+  'none', cp, name }`, `matches(cp, parsed, nameOf)`, `filter(cps, raw,
+  nameOf)` → `{ parsed, cps }`, `status(raw, count, where)` →
+  `Search "0410": 1 character.`, `Search "uni04" in Russian: 32 characters.`
+  or `No character matches "zzz".`. The Character map has the **Find** field
+  `#cm-search` in `.cm-controls` and the status line `#cm-status` under the
+  grid; Enter copies and picks the first match; search applies on top of the
+  language list and `#cm-count` keeps the language counts (the grid uses the
+  found list; the count keeps the language pool). Not from Font Manager:
+  installing, activating or removing fonts, watched folders, the Google Fonts
+  catalog, collections, sources, substitutions, desktop settings, the
+  orthography data files and the Unicode name table.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -665,6 +724,14 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     checks with ok / note / warn states and a summary; the Source font
     block copies the source glyphs into the project (all or the Latin range
     U+0020–U+2E7F, with a replace option) in one undo step.
+32. ✓ **Licence type, extra source font facts and character map search
+    (Build 16, from Font Manager):** Font properties names the licence type
+    of the project and the source font; the Source font table lists Designer
+    URL, Vendor, Licence URL, Copyright, Description, Embedding (OS/2
+    `fsType`) and Family kind (PANOSE) from the font file; the Character map
+    has a Find field for a character, a code point in decimal or hex, or a
+    glyph name, with a status line and Enter to copy and pick the first
+    match.
 
 ## 6. Export
 
@@ -736,7 +803,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **12** | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
 | **13** | Font manager utility tools from Font Manager (`FontManager/font-manager`): automatic Categories (Weight, Width, Slant, Spacing) in the inspector, read-only Font properties dialog (project, categories, source font), character map language filter (22 languages with have / total counts) | A test project passes the Categories, Properties and character map language checks in the VM; the page still opens offline; 192 tests pass |
 | **14** | Typestash library tools from Typestash (`jatinkrmalik/typestash`): preview presets (Pangram, Alphabet, Numbers, Punctuation) with a Script list and a have / total note, the Scripts coverage list in the Languages dialog (12 writing systems, Complete / Partial / None), glyph details in the character map | A test project passes the preview preset, Scripts and glyph detail checks in the VM; the page still opens offline; 200 tests pass |
-| **15** (this build) | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties (Names, Designer and licence, Outlines, Kerning, Source font, Project size, with a summary), and Copy characters from the source font (all or the Latin range U+0020–U+2E7F, replace option, one undo step) | A test project and a source TTF pass the backup, preflight and source copy checks in the VM; the page still opens offline; 218 tests pass |
+| **15** | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties (Names, Designer and licence, Outlines, Kerning, Source font, Project size, with a summary), and Copy characters from the source font (all or the Latin range U+0020–U+2E7F, replace option, one undo step) | A test project and a source TTF pass the backup, preflight and source copy checks in the VM; the page still opens offline; 218 tests pass |
+| **16** (this build) | Font Manager metadata, licence and character map search tools from Font Manager (`FontManager/font-manager`): licence type of the project and the source font in Font properties, extra source font facts from the font file (name records, OS/2 fsType embedding bits, PANOSE family kind), and the Find field of the character map (decimal and hex code points, single character, glyph name; Enter copies and picks; works with the language filter) | A test project and a source TTF with extra records pass the licence, source fact and character map search checks in the VM; the page still opens offline; 235 tests pass |
 
 ## 9. Open questions
 

@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 24, 2026 (Build 15).
+Last update: December 24, 2026 (Build 16).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -31,6 +31,8 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/backup.js` | `window.FontCraftBackup` | `require('./js/backup.js')` |
 | `js/preflight.js` | `window.FontCraftPreflight` | `require('./js/preflight.js')` |
 | `js/sourcecopy.js` | `window.FontCraftSourceCopy` | `require('./js/sourcecopy.js')` |
+| `js/fontinfo.js` | `window.FontCraftFontInfo` | `require('./js/fontinfo.js')` |
+| `js/cmfind.js` | `window.FontCraftCharmapFind` | `require('./js/cmfind.js')` |
 | `js/palette.js` | `window.FontCraftPalette` | `require('./js/palette.js')` |
 | `js/specimen.js` | `window.FontCraftSpecimen` | `require('./js/specimen.js')` |
 | `js/style.js` | `window.FontCraftStyle` | `require('./js/style.js')` |
@@ -40,7 +42,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, backup, preflight, sourcecopy, app.
+classify, scripts, backup, preflight, sourcecopy, fontinfo, cmfind, app.
 
 ## `js/model.js`
 
@@ -118,8 +120,12 @@ control. Outer contours run clockwise, holes counter-clockwise.
 
 A `SfntFont` has: `key`, `size`, `sfntVersion`, `outline` (`'truetype'` or
 `'cff'`), `tables`, `unitsPerEm`, `glyphCount`, `family`, `style`, `fullName`,
-`postScriptName`, `designer`, `licence`, `version`, `bold`, `italic`,
-`ascender`, `descender`, `lineGap`, `capHeight`, `xHeight`, bounds, `cmap`
+`postScriptName`, `designer`, `licence`, `version`, `copyright`,
+`description`, `vendor`, `vendorUrl`, `designerUrl`, `licenceUrl`, `fsType`,
+`panose`, `vendorId` (Build 16: name IDs 0, 8, 10, 11, 12 and 14, and the OS/2
+table; `fsType` is null and `panose` `[]` when the font has no OS/2 table),
+`bold`, `italic`, `ascender`, `descender`, `lineGap`, `capHeight`, `xHeight`,
+bounds, `cmap`
 (`{ format, codepoints }`), and the functions `codepoints()`, `gidForCp(cp)`,
 `cpForGid(gid)`, `hasCp(cp)`, `glyphName(gid)`, `advance(gid)`, `lsb(gid)`,
 `metrics(gid)`, `hasOutline(gid)`, `contours(gid)` (cached; `[]` when empty),
@@ -695,6 +701,58 @@ transplant). Browser global `window.FontCraftSourceCopy`; Node
   already in this project; 2 left in the source font because the project is
   full).`
 
+## `js/fontinfo.js`
+
+Font info facts (Build 16, from Font Manager's License and Properties tabs).
+Browser global `window.FontCraftFontInfo`; Node
+`require('./js/fontinfo.js')`.
+
+- `LICENCES` — 13 known licences in match order: `{ id, name, url, words }`:
+  `ofl` (SIL Open Font License 1.1), `gpl-font` (GPL with font exception),
+  `lgpl` (GNU Lesser General Public License), `gpl` (GNU General Public
+  License), `apache` (Apache License 2.0), `mit` (MIT License), `cc-by-sa`
+  (Creative Commons Attribution ShareAlike), `cc-by` (Creative Commons
+  Attribution), `cc0` (Creative Commons Zero (CC0)), `ufl` (Ubuntu Font
+  License 1.0), `bitstream` (Bitstream Vera License), `public-domain` (Public
+  Domain), `freeware` (Freeware). `words` are matched as whole words, in any
+  case.
+- `UNKNOWN` — `{ id: 'unknown', name: 'Unknown License', url: '' }`.
+- `FAMILY_KINDS` — `['Any', 'No Fit', 'Text and Display', 'Script',
+  'Decorative', 'Pictorial']`.
+- `firstUrl(text)` → the first `http(s)://` URL of a text, without trailing
+  punctuation, or `''`.
+- `licenceType(licence, copyright, url)` → `null` when all three are empty;
+  otherwise the first licence whose word matches any of the three, with its
+  `url`; or `UNKNOWN` with the URL found in the text when none matches.
+- `embedding(fsType)` → `''` for null or empty; else `Installable embedding`
+  (bit 0, or no restriction bit), `Editable embedding` (8), `Preview & print
+  embedding` (4) or `Restricted license embedding` (2) — the least
+  restrictive bit wins — plus `; no subsetting` (bit 0x100, preview and
+  editable levels only) and `; bitmap embedding only` (bit 0x200).
+- `familyKind(panose)` → the name of `panose[0]` or `''`.
+
+## `js/cmfind.js`
+
+Character map search (Build 16, from Font Manager's character map search bar).
+Browser global `window.FontCraftCharmapFind`; Node
+`require('./js/cmfind.js')`.
+
+- `parse(raw)` → `{ text, kind, cp, name }`; `kind` is `'empty'` (nothing
+  typed), `'code'` (`#65`, `&#65` decimal; `U+0041`, `0x41`, `&#x41` hex; a
+  bare hex code point of 3–6 digits such as `0410`), `'character'` (one
+  character, its code point in `cp`), `'name'` (a glyph-name substring in
+  `name`, in lower case) or `'none'` (a code point prefix with no number).
+- `matches(cp, parsed, nameOf)` → true when `cp` matches the parsed search;
+  `nameOf(cp)` gives the glyph name of a character (the app passes
+  `Model.glyphName`).
+- `filter(cps, raw, nameOf)` → `{ parsed, cps }`; the code points that match,
+  in their order; an empty search returns a copy of the list, `'none'` an
+  empty list.
+- `status(raw, count, where)` → `''` for an empty search, otherwise
+  `Search "uni04": 32 characters.`, `Search "U+0041": 1 character.`,
+  `Search "uni04" in Russian: 32 characters.` or
+  `No character matches "zzz".` (`where` is the language name).
+
 ## `js/palette.js`
 
 Command palette rules (Build 12, from ZFontManager's command palette). Browser
@@ -822,4 +880,8 @@ stay in memory. Build 15 adds `fontcraft.backups.v1` (`FontCraftBackup.KEY`):
 an array of `{ id, at, family, style, glyphs, chars, size, text }`, newest
 first, at most 3; `loadBackups` reads it at start and every change writes it
 back. The preflight report is computed in `openProperties` and the source
-copy plan in `renderSourceCopy`; neither adds a key.
+copy plan in `renderSourceCopy`; neither adds a key. Build 16 adds no key:
+`charmap.query` (the Find text of the character map), `charmap.found` (the
+matching code points) and `charmap.parsed` stay in memory; the licence type,
+embedding and family kind are computed from the project and the source font
+when Font properties opens.

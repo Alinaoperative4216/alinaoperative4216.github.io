@@ -53,6 +53,8 @@
   const Backup = window.FontCraftBackup;
   const Preflight = window.FontCraftPreflight;
   const SourceCopy = window.FontCraftSourceCopy;
+  const FontInfo = window.FontCraftFontInfo;
+  const CharmapFind = window.FontCraftCharmapFind;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -148,7 +150,7 @@
   // Build 12: command palette, specimen sheet and character map (ZFontManager studio tools).
   const palette = { shown: [], active: -1 }; // the filtered entries and the picked row
   const specimen = { face: null, family: '', loading: false, name: '', ready: false, note: '' };
-  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, lang: '', note: '', picked: null };
+  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, lang: '', query: '', note: '', picked: null };
   const CM_STEP = 240;
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
@@ -4904,6 +4906,8 @@
     $('cm-size').value = String(charmap.size);
     $('cm-size-out').textContent = charmap.size + ' px';
     $('cm-lang').value = charmap.lang || '';
+    charmap.query = '';
+    $('cm-search').value = '';
     renderCharmap();
     openDialog('charmap-dialog');
     ensureCharmapFont();
@@ -4935,13 +4939,17 @@
     const lang = charmap.lang ? Langs.language(charmap.lang) : null;
     const cov = lang ? Langs.coverage(all, lang) : null;
     const want = lang ? new Set(Langs.chars(lang)) : null;
-    const list = want ? all.filter(function (cp) { return want.has(cp); }) : all;
+    const pool = want ? all.filter(function (cp) { return want.has(cp); }) : all;
+    // Build 16: search by character, code point or glyph name, after the search bar of Font Manager's character map.
+    const found = CharmapFind.filter(pool, charmap.query, Model.glyphName);
+    const parsed = found.parsed;
+    const list = found.cps;
     if (charmap.picked !== null && list.indexOf(charmap.picked) < 0) charmap.picked = null;
     const count = $('cm-count');
     if (count) {
       if (lang) {
         let text = lang.name + ': ' + cov.have.length.toLocaleString('en-US') + ' of ' + cov.total.toLocaleString('en-US') + ' characters in this font.';
-        if (!list.length) text += ' No characters of ' + lang.name + ' are in this font yet.';
+        if (!pool.length) text += ' No characters of ' + lang.name + ' are in this font yet.';
         else if (cov.missing.length) text += ' ' + cov.missing.length + ' missing. Click one to copy it.';
         else text += ' Complete. Click one to copy it.';
         count.textContent = text;
@@ -4977,8 +4985,31 @@
       let text = 'Characters come from this project and its source font, drawn in the font.';
       if (charmap.loading) text = 'Preparing the font from this project\u2026';
       else if (charmap.note) text = charmap.note;
+      else if (parsed.kind !== 'empty') text = CharmapFind.status(charmap.query, list.length, lang ? lang.name : '');
       else if (lang) text = 'Filtered to ' + lang.name + ' (' + cov.total + ' characters), like the Language Support list of Font Manager.';
       status.textContent = text;
+    }
+    renderCharmapInfo();
+  }
+
+  /* Build 16: copy the character and pick its cell (click, or Enter in the
+   * Find field picks and copies the first match). */
+  function charmapPick(cp) {
+    const grid = $('cm-grid');
+    const cell = grid ? grid.querySelector('.cm-cell[data-cp="' + cp + '"]') : null;
+    copyText(charText(cp), 'character');
+    if (cell) {
+      cell.classList.add('copied');
+      setTimeout(function () { cell.classList.remove('copied'); }, 400);
+    }
+    charmap.picked = cp;
+    if (grid) {
+      grid.querySelectorAll('.cm-cell.sel').forEach(function (el) { el.classList.remove('sel'); el.removeAttribute('aria-pressed'); });
+    }
+    if (cell) {
+      cell.classList.add('sel');
+      cell.setAttribute('aria-pressed', 'true');
+      if (cell.scrollIntoView) cell.scrollIntoView({ block: 'nearest' });
     }
     renderCharmapInfo();
   }
@@ -5039,6 +5070,8 @@
     const cat = Classify.classify(font);
     const nm = Classify.names(font);
     const pairs = Array.isArray(font.kerning) ? font.kerning.length : 0;
+    // Build 16: the licence type of the project and of the source font (Font Manager License tab).
+    const licence = FontInfo.licenceType(font.licence, '', '');
     let size = 0;
     try { size = Model.serializeFont(font).length; } catch (err) { size = 0; }
     propRows($('prop-project'), [
@@ -5048,6 +5081,7 @@
       ['PostScript name', nm.postScriptName],
       ['Designer', font.designer || '—'],
       ['Licence', font.licence || '—'],
+      ['Licence type', licence ? licence.name : '—'],
       ['Units per em', String(font.unitsPerEm)],
       ['Ascender / cap height', font.ascender + ' / ' + font.capHeight],
       ['x-height / descender', font.xHeight + ' / ' + font.descender],
@@ -5067,20 +5101,34 @@
     ]);
     const src = state.source;
     if (src) {
-      propRows($('prop-source'), [
-        ['Family', src.family || '—'],
-        ['Style', src.style || '—'],
-        ['Full name', src.fullName || '—'],
-        ['PostScript name', src.postScriptName || '—'],
-        ['Version', src.version || '—'],
-        ['Designer', src.designer || '—'],
-        ['Licence', src.licence || '—'],
-        ['Outlines', src.outline === 'cff' ? 'OpenType CFF (cubic curves)' : 'TrueType (quadratic curves)'],
-        ['Glyphs', src.glyphCount.toLocaleString('en-US') + ', ' + src.codepoints().length.toLocaleString('en-US') + ' characters'],
-        ['Units per em', String(src.unitsPerEm)],
-        ['File size', src.size.toLocaleString('en-US') + ' bytes'],
-        ['Tables', (src.tables || []).join(', ') || '—']
-      ]);
+      // Build 16: the extra facts of Font Manager's Properties and License tabs.
+      const info = FontInfo.licenceType(src.licence, src.copyright, src.licenceUrl);
+      const srcRows = [];
+      srcRows.push(['Family', src.family || '—']);
+      srcRows.push(['Style', src.style || '—']);
+      srcRows.push(['Full name', src.fullName || '—']);
+      srcRows.push(['PostScript name', src.postScriptName || '—']);
+      srcRows.push(['Version', src.version || '—']);
+      srcRows.push(['Designer', src.designer || '—']);
+      if (src.designerUrl) srcRows.push(['Designer URL', src.designerUrl]);
+      const vendor = src.vendor || src.vendorId || '';
+      if (vendor) srcRows.push(['Vendor', vendor]);
+      srcRows.push(['Licence', src.licence || '—']);
+      srcRows.push(['Licence type', info ? info.name : '—']);
+      const licenceLink = info && info.url ? info.url : (src.licenceUrl || '');
+      if (licenceLink) srcRows.push(['Licence URL', licenceLink]);
+      if (src.copyright) srcRows.push(['Copyright', src.copyright]);
+      if (src.description) srcRows.push(['Description', src.description]);
+      srcRows.push(['Outlines', src.outline === 'cff' ? 'OpenType CFF (cubic curves)' : 'TrueType (quadratic curves)']);
+      const embed = FontInfo.embedding(src.fsType);
+      if (embed) srcRows.push(['Embedding', embed]);
+      const kind = FontInfo.familyKind(src.panose);
+      if (kind) srcRows.push(['Family kind', kind + ' (PANOSE ' + src.panose.join(' ') + ')']);
+      srcRows.push(['Glyphs', src.glyphCount.toLocaleString('en-US') + ', ' + src.codepoints().length.toLocaleString('en-US') + ' characters']);
+      srcRows.push(['Units per em', String(src.unitsPerEm)]);
+      srcRows.push(['File size', src.size.toLocaleString('en-US') + ' bytes']);
+      srcRows.push(['Tables', (src.tables || []).join(', ') || '—']);
+      propRows($('prop-source'), srcRows);
     } else if (font.source) {
       propRows($('prop-source'), [
         ['Source', 'Not connected: ' + (font.source.file || 'source font') + ' (' + (font.source.glyphs || 0).toLocaleString('en-US') + ' glyphs)'],
@@ -5451,16 +5499,8 @@
     if (!cell) return;
     const cp = Number(cell.dataset.cp);
     if (!Number.isFinite(cp)) return;
-    copyText(charText(cp), 'character');
-    cell.classList.add('copied');
-    setTimeout(function () { cell.classList.remove('copied'); }, 400);
     // Build 14: the clicked character is also the picked one; its details show below the grid.
-    charmap.picked = cp;
-    const grid = $('cm-grid');
-    grid.querySelectorAll('.cm-cell.sel').forEach(function (el) { el.classList.remove('sel'); el.removeAttribute('aria-pressed'); });
-    cell.classList.add('sel');
-    cell.setAttribute('aria-pressed', 'true');
-    renderCharmapInfo();
+    charmapPick(cp);
   });
   $('cm-size').addEventListener('input', function () {
     const v = Number($('cm-size').value);
@@ -5483,6 +5523,20 @@
     charmap.lang = $('cm-lang').value;
     charmap.shown = CM_STEP;
     renderCharmap();
+  });
+  // Build 16: character map search (Font Manager character map search bar).
+  function onCharmapSearch() {
+    charmap.query = $('cm-search').value;
+    charmap.shown = CM_STEP;
+    renderCharmap();
+  }
+  $('cm-search').addEventListener('input', onCharmapSearch);
+  $('cm-search').addEventListener('search', onCharmapSearch);
+  $('cm-search').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const first = $('cm-grid').querySelector('.cm-cell');
+    if (first) charmapPick(Number(first.dataset.cp));
   });
   // Build 13: font properties dialog.
   $('properties-close').addEventListener('click', function () { $('properties-dialog').close(); });

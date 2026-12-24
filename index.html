@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=15">
+<link rel="stylesheet" href="css/fontcraft.css?v=16">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
     <div class="top-actions">
       <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">Commands <kbd>Ctrl K</kbd></button>
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 16</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 17</span></span>
     </div>
   </header>
 
@@ -218,7 +218,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 15</span>
+    <span id="status-build">Build 16</span>
   </footer>
 </div>
 
@@ -258,8 +258,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, and filters the character map by language. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 15</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, names the <b>licence type</b>, shows the extra facts of an imported font (copyright, description, vendor, URLs, embedding, family kind), and filters and searches the character map by language, character, code point or glyph name. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 16</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -516,10 +516,11 @@
 
 <dialog class="dialog dialog-wide" id="charmap-dialog" aria-labelledby="charmap-title">
   <h2 id="charmap-title">Character map</h2>
-  <p class="hint">Every character in this font (and its source font), drawn in the font itself. Click a character to copy it to the clipboard and see its glyph details. Pick a language to show only its characters, like the Language Support list of Font Manager. Like the Character map of ZFontManager.</p>
+  <p class="hint">Every character in this font (and its source font), drawn in the font itself. Click a character to copy it to the clipboard and see its glyph details. Pick a language to show only its characters, like the Language Support list of Font Manager. Like ZFontManager. Use <b>Find</b> to search by character, code point (U+0041, 0x41, 041, #65) or glyph name, like the search bar of Font Manager.</p>
   <div class="cm-controls">
     <label class="cm-size-field"><span>Size</span><input id="cm-size" type="range" min="16" max="96" step="4" value="48"><output id="cm-size-out">48 px</output></label>
     <label class="cm-lang-field"><span>Language</span><select id="cm-lang" class="field-select" aria-label="Show only the characters of a language"><option value="">All characters</option></select></label>
+    <label class="cm-search-field"><span>Find</span><input id="cm-search" type="search" placeholder="Character, U+0041 or glyph name" autocomplete="off" spellcheck="false" aria-label="Find a character by character, code point or glyph name"></label>
   </div>
   <p class="hint cm-count" id="cm-count" role="status"></p>
   <div class="cm-grid" id="cm-grid" role="group" aria-label="Characters in this font"></div>
@@ -588,7 +589,7 @@
 <input type="file" id="font-file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2,application/octet-stream" hidden>
 <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp" hidden>
 <script src="js/model.js?v=3"></script>
-<script src="js/sfnt.js?v=3"></script>
+<script src="js/sfnt.js?v=4"></script>
 <script src="js/ttf.js?v=8"></script>
 <script src="js/vendor/craft-polyclip.js?v=3"></script>
 <script src="js/vector.js?v=5"></script>
@@ -614,6 +615,8 @@
 <script src="js/backup.js?v=15"></script>
 <script src="js/preflight.js?v=15"></script>
 <script src="js/sourcecopy.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/fontinfo.js?v=16"></script>
+<script src="js/cmfind.js?v=16"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>

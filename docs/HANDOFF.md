@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 24, 2026 (Build 15).
+Last update: December 24, 2026 (Build 16).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -19,7 +19,7 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Fonts for the Craft apps | <https://github.com/xoxide101/craft-fonts> — 7 files, 6 families; the app lists them at commit `3d9ab3a132ed0eff457e424226a435a901da30d3` |
 | Shift (read) | <https://github.com/shift-editor/shift> — Shift, a cross-platform desktop font editor (Rust, TypeScript, React, Canvas 2D, Electron; Apache-2.0/MIT after its relicense; alpha releases 0.1.1 and 0.2.0; site `shift.graphics`). Release notes 0.1.1 and 0.2.0 read at <https://shift.graphics/releases>. Model for the Build 11 tools: Snap to metrics and points, the Handle section (angle and length), the Objects sidebar (outline direction and first point), Copy / Paste between glyphs, Languages coverage, and Settings › Appearance themes. No code copied; `js/snap.js`, `js/langs.js`, `js/curve.js` and `js/app.js` are fresh JavaScript. |
 | ZFontManager (read) | <https://github.com/TheHolyOneZ/ZFontManager> — ZFontManager, a desktop font manager (Tauri 2, Rust, React 19; GPL-3.0; site `zsync.eu/zfontmanager`). Model for the Build 12 tools: the command palette (`Ctrl+K`), Export specimen (PNG), Character map, and "Make a theme your own" (accent colour, interface font). No code copied; `js/palette.js`, `js/specimen.js`, `js/style.js` and `js/app.js` are fresh JavaScript. |
-| Font Manager (read) | <https://github.com/FontManager/font-manager> — Font Manager, a GTK desktop font manager (C and Vala; GPL-3.0; site `fontmanager.github.io`). Model for the Build 13 tools: automatic font Categories (Weight, Width, Slant, Spacing), the Properties tab metadata and the Language Support filter of the character map. No code copied; `js/classify.js` and `js/app.js` are fresh JavaScript. |
+| Font Manager (read) | <https://github.com/FontManager/font-manager> — Font Manager, a GTK desktop font manager (C and Vala; GPL-3.0; site `fontmanager.github.io`). Model for the Build 13 tools: automatic font Categories (Weight, Width, Slant, Spacing), the Properties tab metadata and the Language Support filter of the character map. Build 16 takes its licence list (License tab), its OS/2 `fsType` embedding bits and PANOSE family kind, and its character map search bar. No code copied; `js/classify.js`, `js/fontinfo.js`, `js/cmfind.js` and `js/app.js` are fresh JavaScript. |
 | Typestash (read) | <https://github.com/jatinkrmalik/typestash> — Typestash, a self-hosted font library (Python standard-library server, plain JavaScript page; MIT; site `typestash.j47.in`). Model for the Build 14 tools: preview presets and the Scripts menu (script support of twelve writing systems) and the glyph map (click to inspect). No code copied; `js/scripts.js` and `js/app.js` are fresh JavaScript. |
 | FontWizard (read) | <https://github.com/karnyadavdev/FontWizard> — FontWizard, a Windows 10/11 system font changer (Python and Qt, MIT, about v6.0.0): style variant weight cards with closest-weight matching, Local Fonts folder, Fetch Fonts cloud catalog, preflight checks, glyph and identity transplant, backup and restore of the system fonts. Read: README and source; no code is copied |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
@@ -28,31 +28,111 @@ GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 15)
+## State of the work (Build 16)
 
-- `build.json`: app `fontcraft`, version 1, revision 16, build 15. The bottom
-  bar reads `Build <build>` (15); the badge reads `v1 · 16`. `#build-rev` has
-  a static fallback (` · 16`), so the revision also shows on `file://`.
-- Tests: 218, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 17, build 16. The bottom
+  bar reads `Build <build>` (16); the badge reads `v1 · 17`. `#build-rev` has
+  a static fallback (` · 17`), so the revision also shows on `file://`.
+- Tests: 235, all pass (`npm test` in this folder): `model` 22, `sfnt` 7,
   `ttf` 14, `vector` 8, `curve` 12, `trace` 7, `woff` 10, `spacing` 11,
   `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
-  `backup` 6, `preflight` 6, `sourcecopy` 6, `view` 7.
+  `backup` 6, `preflight` 6, `sourcecopy` 6, `fontinfo` 8, `cmfind` 8,
+  `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/backup.js`, `js/preflight.js`,
-  `js/sourcecopy.js`, `js/app.js` at `?v=15`; `js/scripts.js` at `?v=14`;
-  `js/classify.js` at `?v=13`; `js/palette.js`, `js/specimen.js`,
-  `js/style.js` at `?v=12`; `js/curve.js`, `js/snap.js`, `js/langs.js` at
-  `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
-  `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
-  `js/zip.js`, `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`,
-  `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
-  28 classic scripts.
+- Module `?v=` marks: `css/fontcraft.css`, `js/fontinfo.js`, `js/cmfind.js`,
+  `js/app.js` at `?v=16`; `js/backup.js`, `js/preflight.js`,
+  `js/sourcecopy.js` at `?v=15`; `js/scripts.js` at `?v=14`; `js/classify.js`
+  at `?v=13`; `js/palette.js`, `js/specimen.js`, `js/style.js` at `?v=12`;
+  `js/curve.js`, `js/snap.js`, `js/langs.js` at `?v=11`; `js/clean.js` at
+  `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`,
+  `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`,
+  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js` at
+  `?v=5`; `js/sfnt.js`, `js/view.js` at `?v=4`; the rest at `?v=3`.
+  30 classic scripts.
+- Build 16 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors): 31 checks
+  pass.
+  - Tests: 235 pass (`test/fontinfo.test.js` 8, `test/cmfind.test.js` 8 new;
+    `test/sfnt.test.js` 7: one new test for the extra name records, the OS/2
+    fsType, PANOSE and the vendor ID).
+  - Page: 30 scripts, 0 modules; badge `v1 · 17`, `#build-rev` ` · 17`,
+    `#status-build` `Build 16`, `#about-build` `FontCraft v1 · Build 16`
+    (the About text names the licence type and the character map search);
+    `js/fontinfo.js?v=16`, `js/cmfind.js?v=16`, `js/app.js?v=16`,
+    `js/sfnt.js?v=4`, CSS `?v=16`; `FontCraftFontInfo` and
+    `FontCraftCharmapFind` loaded; `#cm-search` in `.cm-controls`, `#cm-status`
+    under the grid; the Character map hint names the search bar of Font
+    Manager.
+  - Test project (B16 Test: family `B16 Test`, Regular, designer Grace
+    Hopper, licence MIT, 1 kerning pair A/V −60; 128 glyphs incl. notdef —
+    the 95 base characters plus U+0410–U+042F Cyrillic capitals, a 4-point
+    box and advance 600 in each of the 126 outlined characters; 127
+    characters, 62,550 characters of JSON) and a source TTF built from it
+    with `TTF.buildTTF` (128 glyphs, 127 characters, 5,904 bytes) whose
+    `name` table is replaced and whose `OS/2` table is patched (fsType 8,
+    PANOSE 2 0 0 0 0 0 0 0 0 0, vendor ID `TSTX`):
+    - Font properties (project only): Licence `MIT`, Licence type `MIT
+      License`; Checks 6 ok, summary `Preflight: 6 ok. All checks pass. Ready
+      to export.`; dialog fits 1280×800. Licence → `All rights reserved.` →
+      Licence type `Unknown License`; back to `MIT` → `MIT License`.
+    - Character map: `#cm-count` `126 characters in this font. Click one to
+      copy it.` (space is not listed), 126 cells, status `Characters come
+      from this project and its source font, drawn in the font.`; `U+0041` →
+      `[65]`, `Search "U+0041": 1 character.`, Enter → clipboard `A`, picked
+      cell 65, `#cm-info` `A · U+0041 · glyph A · advance 600 · 1 shape, 4
+      points`; `0x410`, `0410` and `&#1040` → `[1040]`; `#65` → `[65]`; `Ж`
+      → `[1046]`; `uni04` → the 32 Cyrillic capitals,
+      `Search "uni04": 32 characters.`; `zzz` → empty, `No character matches
+      "zzz".`, `#cm-more` hidden, count unchanged; `42` → 16 matches (glyph
+      names `uni0420`–`uni042F`), `Search "42": 16 characters.`; `U+ZZ` →
+      empty, `No character matches "U+ZZ".`; Russian (`ru`): `uni04` → 32,
+      `Search "uni04" in Russian: 32 characters.`, count `Russian: 32 of 66
+      characters in this font. 34 missing. Click one to copy it.`; `A` in
+      Russian → empty, `No character matches "A" in Russian.`, count
+      unchanged; clear search → 32 cells, `Filtered to Russian (66
+      characters), like the Language Support list of Font Manager.`; all
+      characters + `ZERO` → `[48]`, Enter → clipboard `0`, `#cm-info` `0 ·
+      U+0030 · glyph zero · advance 600 · 1 shape, 4 points`; clear → 126
+      cells and the default status.
+    - Import the source TTF (`#font-file`): Source font `b16_source.ttf · 128
+      glyphs · 1000 units per em`. Properties → Project table Licence `SIL
+      Open Font License 1.1`, Licence type `SIL Open Font License 1.1`,
+      Glyphs `0 in the project, 127 characters`; Source font rows in order:
+      Family `B16 Test`, Style `Regular`, Full name `B16 Test`, PostScript
+      name `B16Test-Regular`, Version `1.0`, Designer `Grace Hopper`,
+      Designer URL `https://ada.example/`, Vendor `Lovelace Type Foundry`,
+      Licence `SIL Open Font License 1.1`, Licence type `SIL Open Font
+      License 1.1`, Licence URL `https://openfontlicense.org/`, Copyright
+      `Copyright 2026, Ada Lovelace.`, Description `A test face for the extra
+      records.`, Outlines `TrueType (quadratic curves)`, Embedding `Editable
+      embedding`, Family kind `Text and Display (PANOSE 2 0 0 0 0 0 0 0 0
+      0)`, Glyphs `128, 127 characters`, Units per em `1000`, File size
+      `5,904 bytes`, Tables `GPOS, OS/2, cmap, glyf, head, hhea, hmtx, kern,
+      loca, maxp, name, post`; Checks — credit `Designer Grace Hopper, licence
+      SIL Open Font License 1.1.`, outlines `126 of 127 characters have
+      outlines.`, kerning note, source `Connected: b16_source.ttf, 128
+      glyphs. Its characters count and merge on export.`, size `1 glyph in
+      the project (limit 1024).`; summary `Preflight: 5 ok, 1 note. Ready to
+      export; the note is optional.` The dialog fits 1280×800 and scrolls to
+      the Checks table.
+  - 600×900: the Properties dialog (project only and with the long Source
+    font table) and the Character map with the Find field all fit (width ≤
+    568); screenshots viewed at 1280×800 and 600×900 (`tmp/b16_*.png`; the
+    tmp files are not committed).
+  - Offline `file://`: 30 scripts, 0 modules, no network requests,
+    `#build-rev` ` · 17`, Build 16, new UI and globals present; blank font
+    (`Untitled font`): Properties Licence `—`, Licence type `—`, Checks
+    unchanged (`2 ok, 2 notes, 2 warnings. Fix the warnings before export.`);
+    Character map `U+0041` → `[65]`, Enter → clipboard `A`, `#cm-info` `A ·
+    U+0041 · glyph A · advance 600 · no outlines yet`; `ZERO` → `[48]`; `zzz`
+    → empty, `No character matches "zzz".`; clear → 94 cells; no page errors
+    or console errors.
 - Build 15 check (real Chromium in the VM on the local server, 1280×800 and
   600×900; `file://` offline; no page errors, no console errors): 35 checks
   pass.
@@ -700,7 +780,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 15)
+## What the app is (Build 16)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -850,6 +930,34 @@ Built so far:
      system fonts of Windows (registry, WinSxS, admin rights, restart), the
      style-slot weight cards, the Local Fonts folder, the Fetch Fonts cloud
      catalog and identity transplant.
+   - **Font Manager metadata, licence and character map search tools (Build
+     16):** from Font Manager (github.com/FontManager/font-manager, GPL-3.0;
+     no code copied). **Licence type** (`js/fontinfo.js`, `FontCraftFontInfo`):
+     `licenceType(licence, copyright, url)` matches the words of 13 licences
+     in `LICENCES` order (first match wins; `UNKNOWN` = `Unknown License`
+     with the URL found in the text) and `embedding(fsType)` / `familyKind`
+     (panose) name the OS/2 facts; `openProperties` adds the **Licence type**
+     row to the Project table and to the Source font table. **Extra source
+     font facts** (`js/sfnt.js`): `SfntFont` gains `copyright`, `description`,
+     `vendor`, `vendorUrl`, `designerUrl`, `licenceUrl` (name IDs 0, 10, 8,
+     11, 12, 14), `fsType` (OS/2 offset 8), `panose` (10 bytes at offset 32)
+     and `vendorId` (offset 58); the Source font table shows Designer URL,
+     Vendor, Licence type, Licence URL, Copyright and Description when
+     present, and Embedding and `Family kind (PANOSE …)` always when the
+     table has them. **Character map search** (`js/cmfind.js`,
+     `FontCraftCharmapFind`): `#cm-search` in `.cm-controls` (label `Find`);
+     `parse` reads decimal (`#65`, `&#65`), hex (`U+0041`, `0x41`, `&#x41`,
+     three to six bare hex digits), one character, else a glyph-name
+     substring; `renderCharmap` filters the language pool with
+     `CharmapFind.filter` (pool = `Langs.chars(lang)` or all characters;
+     `charmap.found` is the grid list, the pool count keeps `#cm-count`),
+     writes `#cm-status` from `CharmapFind.status` (or the default hint / the
+     language filter line), Enter copies and picks the first match
+     (`charmapPick`), and `openCharmap` / the language change keep `query`
+     in `charmap.query`. Not from Font Manager: installing or activating
+     fonts, watched folders, the Google Fonts catalog, collections,
+     substitutions, desktop settings, its orthography data files and the
+     Unicode name table.
    - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
      box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
      units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
@@ -1099,6 +1207,8 @@ saved in the project file.
     js/backup.js             project backups (FontWizard): entries, clean, add, remove, label, at most 3
     js/preflight.js          preflight checks (FontWizard): names, credit, outlines, kerning, source, size
     js/sourcecopy.js         copy characters from the source font (FontWizard): Latin range, plan, describe
+    js/fontinfo.js           font info facts (Font Manager): licence type, embedding from OS/2 fsType, PANOSE family kind
+    js/cmfind.js             character map search (Font Manager): parse a search, match, filter, status
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
@@ -1108,7 +1218,7 @@ saved in the project file.
     launcher.json           entry for the Craft Hub (name, icon, group, order)
     package.json            npm test -> node --test
     test/model.test.js      22 tests for js/model.js
-    test/sfnt.test.js       6 tests for js/sfnt.js
+    test/sfnt.test.js       7 tests for js/sfnt.js (incl. extra name records and OS/2 facts)
     test/ttf.test.js        14 tests for js/ttf.js (incl. kern and GPOS)
     test/vector.test.js     8 tests for js/vector.js (clipper wrapper + booleans)
     test/curve.test.js      12 tests for js/curve.js (incl. handleOf and moveHandle)
@@ -1127,6 +1237,8 @@ saved in the project file.
     test/backup.test.js     6 tests for js/backup.js
     test/preflight.test.js  6 tests for js/preflight.js
     test/sourcecopy.test.js 6 tests for js/sourcecopy.js
+    test/fontinfo.test.js   8 tests for js/fontinfo.js
+    test/cmfind.test.js     8 tests for js/cmfind.js
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -1175,7 +1287,11 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   tables are filled when the dialog opens, and `charmap.lang` (the picked
   language) stays in memory. Build 14 adds no key: the preview presets and
   the Scripts rows are computed from the project, and `charmap.picked` (the
-  clicked character whose details show in `#cm-info`) stays in memory.
+  the clicked character whose details show in `#cm-info`) stays in memory.
+  Build 16 adds no key: `charmap.query` (the Find text), the found list and
+  the parsed search stay in memory, and the licence type, embedding and
+  family kind are computed from the project and the source font when Font
+  properties opens.
 - `fontcraft.backups.v1` — project backups (Build 15): array of `{ id, at,
   family, style, glyphs, chars, size, text }`, newest first, at most 3.
   `loadBackups` reads it at start and every change writes it back; the
@@ -1198,7 +1314,7 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
     open index.html                  # double-click works offline
     python3 -m http.server 8000      # or open http://localhost:8000/
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js js/view.js js/woff.js js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
-    npm test                         # node --test: 168 tests
+    npm test                         # node --test: 235 tests
 
 Optional external check of an exported file (fontTools):
 
@@ -1209,12 +1325,10 @@ Optional external check of an exported file (fontTools):
 The live repo root is the app folder.
 
 1. Make the change in this folder. If a script or stylesheet changed, bump its
-   `?v=` mark in `index.html` (CSS, `curve.js`, `snap.js`, `langs.js` and
-   `app.js` are `?v=11`; `clean.js` is `?v=10`; `fontlib.js` is `?v=9`;
-   `ttf.js`, `woff.js`, `spacing.js` and `vendor/brotli-encode.js` are
-   `?v=8`; `zip.js`, `starter.js` and `send.js` are `?v=7`; `vector.js` and
-   `trace.js` are `?v=5`; `view.js` is `?v=4`; the other modules are `?v=3`).
-   `AGENTS.md` has the same notes in short form.
+   `?v=` mark in `index.html` (see the marks list under State of the work
+   above; Build 16 is `?v=16` for CSS, `fontinfo.js`, `cmfind.js` and
+   `app.js`, and `?v=4` for `sfnt.js`). `AGENTS.md` has the same notes in
+   short form.
 2. Bump `"revision"` in `build.json`, add a line at the top of `VERSION`, and
    update `README.md` and `docs/SPEC.md` where the change is described.
 3. Run the checks above and `npm test`.
@@ -1261,6 +1375,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | 15 | `2021c90` | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties, and Copy characters from the source font (all or the Latin range, replace option, one undo step) |
 | docs | `79579cf` | Build 15 row and the Build 15 checks added to the build history |
 | docs | `eccde3f` | Build 15 fix: the Backups row and note use the singular "1 glyph" and "1 character" |
+| 16 | `PENDING` | Font Manager metadata, licence and character map search tools from Font Manager (`FontManager/font-manager`): licence type and extra source font facts in Font properties (`js/fontinfo.js`, `js/sfnt.js`), and the Find field of the character map (`js/cmfind.js`); `build.json` revision 17, build 16. Tests 235 |
+| docs | `PENDING` | Build 16 row, the Build 16 checks and the docs for the Font Manager metadata tools |
 
 ## Docs index
 
@@ -1293,7 +1409,10 @@ root git is a different repo: never stage or commit FontCraft there.
    records of the source font; the language filter could mark the missing
    characters in the grid and offer Generate from the Languages dialog; a
    font collection view (folders of projects in this browser) would be the
-   first step toward collections.
+   first step toward collections. Build 16 added the licence type, the
+   extra font facts and the character map search; next could be more
+   licence entries (an SPDX list), a Unicode name table for the search, and
+   a click on a licence URL to open it.
 6. **Typestash tools, next steps:** more preview presets (a paragraph, a
    web-safe stack of sizes), a "fonts that have…" search over the character
    map, script coverage of the source font alone, generated glyphs for a
@@ -1324,7 +1443,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (218 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (235 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

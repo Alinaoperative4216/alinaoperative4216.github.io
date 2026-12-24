@@ -339,3 +339,91 @@ test('Craft Fonts catalog lists the 7 fonts of xoxide101/craft-fonts at a pinned
   assert.equal(Catalog.fonts.filter((f) => f.family === 'BIZ UDPGothic').length, 2, 'Regular + Bold');
   assert.equal(Catalog.fonts.filter((f) => f.file.endsWith('.otf')).length, 1, 'Noto Sans CJK SC is the CFF .otf');
 });
+
+// ---- Build 16: extra name records and the OS/2 facts ----
+
+function utf16be(s) {
+  const b = [];
+  for (const ch of s) b.push(...U16(ch.charCodeAt(0)));
+  return b;
+}
+function makeNameTable(records) {
+  const list = records.slice().sort((a, b) => a[0] - b[0]);
+  const strings = list.map((r) => utf16be(r[1]));
+  const recordsLen = 6 + list.length * 12;
+  const parts = [U16(0), U16(list.length), U16(recordsLen)];
+  let off = 0;
+  for (let i = 0; i < list.length; i++) {
+    parts.push(U16(3), U16(1), U16(0x0409), U16(list[i][0]), U16(strings[i].length), U16(off));
+    off += strings[i].length;
+  }
+  for (const s of strings) parts.push(s);
+  return bytesOf(parts.flat());
+}
+function tableOf(bytes, tag) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const n = dv.getUint16(4);
+  for (let i = 0; i < n; i++) {
+    const r = 12 + 16 * i;
+    const t = String.fromCharCode(bytes[r], bytes[r + 1], bytes[r + 2], bytes[r + 3]);
+    if (t !== tag) continue;
+    const off = dv.getUint32(r + 8);
+    const len = dv.getUint32(r + 12);
+    return bytes.subarray(off, off + len);
+  }
+  return null;
+}
+function rebuildTables(bytes, changes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const n = dv.getUint16(4);
+  const version = dv.getUint32(0);
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const r = 12 + 16 * i;
+    const tag = String.fromCharCode(bytes[r], bytes[r + 1], bytes[r + 2], bytes[r + 3]);
+    const off = dv.getUint32(r + 8);
+    const len = dv.getUint32(r + 12);
+    list.push([tag, changes[tag] || bytes.subarray(off, off + len)]);
+  }
+  return makeSfnt(version, list);
+}
+
+test('Sfnt reads the extra name records and OS/2 facts of a font (Build 16)', () => {
+  const base = TTF.buildTTF(Model.createFont({ family: 'Facts', style: 'Regular' }), { now: new Date(1000) });
+  const plain = Sfnt.parse(base);
+  assert.equal(plain.copyright, '');
+  assert.equal(plain.description, '');
+  assert.equal(plain.vendor, '');
+  assert.equal(plain.vendorUrl, '');
+  assert.equal(plain.designerUrl, '');
+  assert.equal(plain.licenceUrl, '');
+  assert.equal(plain.fsType, 0);
+  assert.deepEqual(plain.panose, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(plain.vendorId, 'FCFT');
+
+  const os2 = Uint8Array.from(tableOf(base, 'OS/2'));
+  const ov = new DataView(os2.buffer);
+  ov.setUint16(8, 8); // fsType: editable embedding
+  os2[32] = 2; // PANOSE family kind: Text and Display
+  'TSTX'.split('').forEach((ch, i) => { os2[58 + i] = ch.charCodeAt(0); });
+  const name = makeNameTable([
+    [0, 'Copyright 2026, Ada Lovelace.'],
+    [1, 'Facts'], [2, 'Regular'], [4, 'Facts'], [6, 'Facts-Regular'],
+    [8, 'Lovelace Type Foundry'],
+    [10, 'A test face for the extra records.'],
+    [11, 'https://foundry.example/'],
+    [12, 'https://ada.example/'],
+    [14, 'https://openfontlicense.org/']
+  ]);
+  const parsed = Sfnt.parse(rebuildTables(base, { 'OS/2': os2, name: name }));
+  assert.equal(parsed.family, 'Facts');
+  assert.equal(parsed.copyright, 'Copyright 2026, Ada Lovelace.');
+  assert.equal(parsed.description, 'A test face for the extra records.');
+  assert.equal(parsed.vendor, 'Lovelace Type Foundry');
+  assert.equal(parsed.vendorUrl, 'https://foundry.example/');
+  assert.equal(parsed.designerUrl, 'https://ada.example/');
+  assert.equal(parsed.licenceUrl, 'https://openfontlicense.org/');
+  assert.equal(parsed.fsType, 8);
+  assert.deepEqual(parsed.panose, [2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(parsed.vendorId, 'TSTX');
+});
