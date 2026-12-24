@@ -1376,7 +1376,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `79579cf` | Build 15 row and the Build 15 checks added to the build history |
 | docs | `eccde3f` | Build 15 fix: the Backups row and note use the singular "1 glyph" and "1 character" |
 | 16 | `097d13a` | Font Manager metadata, licence and character map search tools from Font Manager (`FontManager/font-manager`): licence type and extra source font facts in Font properties (`js/fontinfo.js`, `js/sfnt.js`), and the Find field of the character map (`js/cmfind.js`); `build.json` revision 17, build 16. Tests 235 |
-| docs | `PENDING` | Build 16 row, the Build 16 checks and the docs for the Font Manager metadata tools |
+| docs | `b088c5e` | Build 16 row, the Build 16 checks and the docs for the Font Manager metadata tools |
 
 ## Docs index
 
