@@ -1137,7 +1137,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `29ebde0` | Build 12 row and the Build 12 checks added to the build history |
 | 13 | `1038aa3` | Font manager utility tools from Font Manager (github.com/FontManager/font-manager): font categories (`js/classify.js`), Font properties dialog, character map language filter; `build.json` revision 14, build 13. Tests 192 |
 | docs | `6afd933` | Build 13 row and the Build 13 checks added to the build history |
-| 14 | `PENDING` | Typestash library tools from Typestash (github.com/jatinkrmalik/typestash): preview presets with a Script list (`js/scripts.js`), Scripts coverage in Languages, glyph details in the character map; `build.json` revision 15, build 14. Tests 200 |
+| 14 | `66190d8` | Typestash library tools from Typestash (github.com/jatinkrmalik/typestash): preview presets with a Script list (`js/scripts.js`), Scripts coverage in Languages, glyph details in the character map; `build.json` revision 15, build 14. Tests 200 |
 | docs | `PENDING` | Build 14 row and the Build 14 checks added to the build history |
 
 ## Docs index
