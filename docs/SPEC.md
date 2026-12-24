@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 13 (font manager utility tools from Font Manager: font categories, Font properties dialog, character map language filter), Build 12 (font manager studio tools from ZFontManager) and Build 11 (Shift-style studio tools), December 23, 2026.
+Status: concept v1.0, Build 14 (Typestash library tools: preview presets with script samples, Scripts coverage, glyph details in the character map), Build 13 (font manager utility tools from Font Manager) and Build 12 (font manager studio tools from ZFontManager), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -223,6 +223,35 @@ fonts on the computer, watched folders, the Google Fonts catalog, font
 directories and substitutions, desktop settings, user collections, sounds,
 and its preview and compare windows (FontCraft has its own Preview dialog).
 
+From **Typestash** — the user gave `github.com/jatinkrmalik/typestash` on
+Dec 23, 2026. Typestash is a self-hosted font library (Python standard
+library server and a plain JavaScript page; MIT; site
+`typestash.j47.in`; about version 0.3): a gallery set in each font, real
+metadata from inside the files, smart filters with categories, a glyph map,
+a type tester for variable fonts, preview presets and a Scripts menu
+(Cyrillic, Greek, Arabic, Devanagari and more), waterfall, pairing and
+compare views, favourites, collections and notes, uploads, downloads and
+specimens, a duplicates and issues page, twelve themes and a command bar.
+Build 14 takes the three parts that fit an offline browser editor, as fresh
+JavaScript (`js/scripts.js`, `js/app.js`; no code copied):
+
+- **Preview presets** — one-click sample texts (Pangram, Alphabet, Numbers,
+  Punctuation) and a Script list with twelve writing systems; a note says
+  how many characters of the sample the font has.
+- **Scripts coverage** — the twelve writing systems with the base letters
+  each needs, a have / total count, a bar and Complete / Partial / None, in
+  the Languages dialog.
+- **Glyph details** — a click in the character map copies the character and
+  shows its glyph details (code point, glyph name, advance, shapes, points).
+
+Not taken from Typestash in Build 14: the server and the font library index,
+drag-and-drop fonts and `.zip` archives, uploads, favourites, collections and
+notes, categories and smart filters, variable-font axes and OpenType feature
+switches, pairings, a compare of up to eight fonts with metric bars,
+downloads and family zips, the duplicates and issues page, its twelve
+themes, the welcome tour, the surprise button, phone layouts and its
+settings page.
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -416,6 +445,30 @@ canvas follows the accent (`theme()`).
   Russian are in this font yet.`, and the status line `Filtered to
   English (52 characters), like the Language Support list of Font Manager.`;
   a change of language starts **Show more** again at 240 cells.
+- **Typestash library tools (Build 14, from Typestash):**
+  `js/scripts.js` (`FontCraftScripts`): `SCRIPTS` (12 writing systems with
+  `id`, `name`, `sample` and `chars`), `PRESETS`, `textChars`, `coverage`,
+  `list`, `sample`, `textStats`, `preset`, `match`. The Preview dialog
+  (`#preview-dialog`) has a presets row `#pv-presets` (`#pv-preset-btns`
+  with one button per preset, `#pv-script` with the twelve scripts) and a
+  note `#pv-preset-note`: when the sample text is a preset or a script
+  sample, the note says `Preset: Pangram. This font has 28 of 28 characters
+  of the sample. Complete.`, `Script: Cyrillic. This font has 3 of 35
+  characters of the sample (32 missing).` or `Script: Kana. This font has 0
+  of 12 characters of the sample; no character of it is in this font yet.`
+  (counted with `Scripts.textStats` over the project and its source font);
+  a typed sample hides the note and clears `#pv-script`. The Languages
+  dialog has a **Scripts** block (`#lang-scripts`, filled by
+  `renderScripts`): Latin, Cyrillic, Greek, Arabic, Hebrew, Devanagari,
+  Bengali, Tamil, Thai, CJK, Hangul and Kana with a have / total count, a
+  bar and Complete / Partial / None (`Scripts.list`); CJK, Hangul and Kana
+  count the different characters of their sample text. The character map
+  picks the clicked character (`charmap.picked`, accent outline,
+  `aria-pressed`) and shows its details in `#cm-info`: `A · U+0041 · glyph
+  A · advance 600 · 1 shape, 4 points`, `… · advance 600 · no outlines
+  yet`, or `… · in the source font only (not in this project yet)`; a
+  language filter keeps a pick that is still listed and clears it when it
+  is not.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -540,6 +593,11 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     project, the categories and the source font metadata; the character map
     filters by the 22 languages of FontCraft and counts the characters the
     font has and misses.
+30. ✓ **Preview presets, Scripts coverage and glyph details (Build 14, from
+    Typestash):** preset buttons and a Script list in Preview with a note of
+    how much of the sample the font has; twelve scripts with counts, bars
+    and Complete / Partial / None in the Languages dialog; a click in the
+    character map copies the character and shows its glyph details.
 
 ## 6. Export
 
@@ -609,7 +667,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **10** | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
 | **11** | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
 | **12** | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
-| **13** (this build) | Font manager utility tools from Font Manager (`FontManager/font-manager`): automatic Categories (Weight, Width, Slant, Spacing) in the inspector, read-only Font properties dialog (project, categories, source font), character map language filter (22 languages with have / total counts) | A test project passes the Categories, Properties and character map language checks in the VM; the page still opens offline; 192 tests pass |
+| **13** | Font manager utility tools from Font Manager (`FontManager/font-manager`): automatic Categories (Weight, Width, Slant, Spacing) in the inspector, read-only Font properties dialog (project, categories, source font), character map language filter (22 languages with have / total counts) | A test project passes the Categories, Properties and character map language checks in the VM; the page still opens offline; 192 tests pass |
+| **14** (this build) | Typestash library tools from Typestash (`jatinkrmalik/typestash`): preview presets (Pangram, Alphabet, Numbers, Punctuation) with a Script list and a have / total note, the Scripts coverage list in the Languages dialog (12 writing systems, Complete / Partial / None), glyph details in the character map | A test project passes the preview preset, Scripts and glyph detail checks in the VM; the page still opens offline; 200 tests pass |
 
 ## 9. Open questions
 

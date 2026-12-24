@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 13).
+Last update: December 23, 2026 (Build 14).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -20,34 +20,91 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | Shift (read) | <https://github.com/shift-editor/shift> — Shift, a cross-platform desktop font editor (Rust, TypeScript, React, Canvas 2D, Electron; Apache-2.0/MIT after its relicense; alpha releases 0.1.1 and 0.2.0; site `shift.graphics`). Release notes 0.1.1 and 0.2.0 read at <https://shift.graphics/releases>. Model for the Build 11 tools: Snap to metrics and points, the Handle section (angle and length), the Objects sidebar (outline direction and first point), Copy / Paste between glyphs, Languages coverage, and Settings › Appearance themes. No code copied; `js/snap.js`, `js/langs.js`, `js/curve.js` and `js/app.js` are fresh JavaScript. |
 | ZFontManager (read) | <https://github.com/TheHolyOneZ/ZFontManager> — ZFontManager, a desktop font manager (Tauri 2, Rust, React 19; GPL-3.0; site `zsync.eu/zfontmanager`). Model for the Build 12 tools: the command palette (`Ctrl+K`), Export specimen (PNG), Character map, and "Make a theme your own" (accent colour, interface font). No code copied; `js/palette.js`, `js/specimen.js`, `js/style.js` and `js/app.js` are fresh JavaScript. |
 | Font Manager (read) | <https://github.com/FontManager/font-manager> — Font Manager, a GTK desktop font manager (C and Vala; GPL-3.0; site `fontmanager.github.io`). Model for the Build 13 tools: automatic font Categories (Weight, Width, Slant, Spacing), the Properties tab metadata and the Language Support filter of the character map. No code copied; `js/classify.js` and `js/app.js` are fresh JavaScript. |
+| Typestash (read) | <https://github.com/jatinkrmalik/typestash> — Typestash, a self-hosted font library (Python standard-library server, plain JavaScript page; MIT; site `typestash.j47.in`). Model for the Build 14 tools: preview presets and the Scripts menu (script support of twelve writing systems) and the glyph map (click to inspect). No code copied; `js/scripts.js` and `js/app.js` are fresh JavaScript. |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
 GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 13)
+## State of the work (Build 14)
 
-- `build.json`: app `fontcraft`, version 1, revision 14, build 13. The bottom
-  bar reads `Build <build>` (13); the badge reads `v1 · 14`. `#build-rev` has
-  a static fallback (` · 14`), so the revision also shows on `file://`.
-- Tests: 192, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 15, build 14. The bottom
+  bar reads `Build <build>` (14); the badge reads `v1 · 15`. `#build-rev` has
+  a static fallback (` · 15`), so the revision also shows on `file://`.
+- Tests: 200, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
   `ttf` 14, `vector` 8, `curve` 12, `trace` 7, `woff` 10, `spacing` 11,
   `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
-  `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `view` 7.
+  `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
+  `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/classify.js`, `js/app.js` at
-  `?v=13`; `js/palette.js`, `js/specimen.js`, `js/style.js` at `?v=12`;
-  `js/curve.js`, `js/snap.js`, `js/langs.js` at `?v=11`; `js/clean.js` at
-  `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`, `js/woff.js`,
-  `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`; `js/zip.js`,
-  `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`, `js/trace.js` at
-  `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`. 24 classic scripts.
+- Module `?v=` marks: `css/fontcraft.css`, `js/scripts.js`, `js/app.js` at
+  `?v=14`; `js/classify.js` at `?v=13`; `js/palette.js`, `js/specimen.js`,
+  `js/style.js` at `?v=12`; `js/curve.js`, `js/snap.js`, `js/langs.js` at
+  `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
+  `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
+  `js/zip.js`, `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`,
+  `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
+  25 classic scripts.
+- Build 14 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors): 34 checks
+  pass.
+  - Tests: 200 pass (`test/scripts.test.js` 8 new: script list, letter
+    sets, sample probes, coverage states, arrays and Sets, list,
+    sample/textStats/preset/match, textChars).
+  - Page: 25 scripts, 0 modules; badge `v1 · 15`, `#build-rev` ` · 15`,
+    `#status-build` `Build 14`, `#about-build` `FontCraft v1 · Build 14`
+    (the About text names Typestash); `js/scripts.js?v=14`,
+    `js/app.js?v=14`, CSS `?v=14`; `#pv-presets` (4 preset buttons,
+    `#pv-script` with 13 options), `#pv-preset-note`, `#lang-scripts`,
+    `#cm-info`; `FontCraftScripts` loaded, 12 scripts.
+  - Test project (B14 Test: family `B14 Test`, Regular, designer Grace
+    Hopper, licence MIT; 128 glyphs incl. notdef — the 95 base characters
+    plus Cyrillic capitals U+0410–U+042F, a 4-point box and advance 600 in
+    each; 126 characters in the map, 160 after Generate):
+    - Preview (`#preview-btn`): default sample `A` (the picked glyph has an
+      outline), no note. `Pangram` → sample and Tester text `The quick
+      brown fox jumps over the lazy dog.`, note `Preset: Pangram. This font
+      has 28 of 28 characters of the sample. Complete.`, `#pv-script` `''`.
+      `Punctuation` → `Preset: Punctuation. This font has 17 of 17
+      characters of the sample. Complete.`, Waterfall lines show the text.
+      Script `cyrillic` → sample `Съешь ещё этих мягких французских булок,
+      да выпей чаю.`, note `Script: Cyrillic. This font has 3 of 35
+      characters of the sample (32 missing).` Script `kana` → `いろはにほへ
+      とちりぬるを`, note `Script: Kana. This font has 0 of 12 characters
+      of the sample; no character of it is in this font yet.` Typing `Hello`
+      hides the note and sets `#pv-script` to `''`.
+    - Languages (`#langs-btn`): 12 `.script-row` rows — Latin `52 / 52
+      Complete` (bar 100%), Cyrillic `32 / 66 Partial` (bar 48%), Greek `0 /
+      49 None` (0%), Arabic `0 / 28 None`, Hebrew `0 / 27 None`, Devanagari
+      and Bengali and Tamil `0 / 53 None`, Thai `0 / 46 None`, CJK `0 / 8
+      None`, Hangul `0 / 11 None`, Kana `0 / 12 None`. Russian → button
+      `Generate 34 missing glyphs`; Generate → Cyrillic `66 / 66 Complete`,
+      note `Added 34 empty glyphs for Russian. Russian is complete.`
+    - Character map: `#cm-info` default `Click a character to copy it and
+      see its glyph details here.`, 160 characters. Click `A` → clipboard
+      `A`, flash `Copied character: A`, `A · U+0041 · glyph A · advance
+      600 · 1 shape, 4 points`, cell `sel` with `aria-pressed`, one picked
+      cell. Click `B` → details of B, pick moved. English filter (52 cells)
+      keeps `B`; Russian filter (66 cells) clears it and the info text
+      returns to the default. Click `а` (U+0430) → `а · U+0430 · glyph
+      uni0430 · advance 600 · no outlines yet`.
+  - 600×900: preview dialog and note fit (16..584 × 24..?, note inside);
+    Languages dialog with the Scripts grid fits in 2 columns; character map
+    with `#cm-info` fits; screenshots viewed at 1280×800 and 600×900
+    (`tmp/b14_*.png`; the tmp files are not committed).
+  - Offline `file://`: 25 scripts, 0 modules, no network requests,
+    `#build-rev` ` · 15`, Build 14, new UI present; blank font: Pangram
+    `28 of 28 … Complete.`, Kana `0 of 12 … no character of it is in this
+    font yet.`; Scripts Latin `52 / 52 Complete`, Cyrillic `0 / 66 None`,
+    Kana `0 / 12 None`; character map 94 cells, click `A` → `A · U+0041 ·
+    glyph A · advance 600 · no outlines yet`; no page errors or console
+    errors.
 - Build 13 check (real Chromium in the VM on the local server, 1280×800 and
   600×900; `file://` offline; no page errors, no console errors): 32 checks
   pass, plus a screenshot of the Categories block.
@@ -561,7 +618,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 13)
+## What the app is (Build 14)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -668,6 +725,22 @@ Built so far:
      folders, the Google Fonts catalog, font directories, substitutions,
      desktop settings, collections, sounds, and its preview and compare
      windows.
+   - **Typestash library tools (Build 14):** from Typestash
+     (github.com/jatinkrmalik/typestash, MIT; no code copied). **Preview
+     presets** (`js/scripts.js`, `FontCraftScripts`; `#pv-presets` in
+     `#preview-dialog`): `PRESETS` (Pangram, Alphabet, Numbers, Punctuation)
+     and `SCRIPTS` (12 writing systems) fill the sample field
+     (`applyPresetText`); `#pv-preset-note` shows `Scripts.textStats` of the
+     font for a matching text (`Scripts.match`), and a typed sample hides
+     it. **Scripts** (`#lang-scripts`, `renderScripts`): `Scripts.list` rows
+     with count, bar and Complete / Partial / None. **Glyph details**
+     (`#cm-info`, `charmapInfoText`): the clicked character cell is picked
+     (`charmap.picked`, `sel`, `aria-pressed`) and its details are shown;
+     a language filter keeps a listed pick and clears a hidden one. Not
+     from Typestash: the server and library index, drag-and-drop fonts,
+     uploads, favourites, collections and notes, categories, variable axes,
+     OpenType feature switches, pairings, an eight-font compare, downloads,
+     duplicates and issues, its themes, the welcome tour and settings page.
    - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
      box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
      units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
@@ -913,6 +986,7 @@ saved in the project file.
     js/specimen.js          specimen sheet layout (ZFontManager Export specimen): alphabet, sizes, sample text, rules
     js/style.js             appearance helpers: accent presets, interface fonts, contrast ink, soft accent, saved appearance clean-up
     js/classify.js           font categories (Font Manager): weight and slant from the style, width and spacing from advances, names
+    js/scripts.js            script coverage and preview presets (Typestash): writing systems, samples, text stats, presets, match
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
@@ -937,6 +1011,7 @@ saved in the project file.
     test/snap.test.js       7 tests for js/snap.js
     test/langs.test.js      5 tests for js/langs.js
     test/classify.test.js   8 tests for js/classify.js (categories, advances, names)
+    test/scripts.test.js    8 tests for js/scripts.js (scripts, letter sets, coverage, textStats, match)
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -983,7 +1058,9 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   the character map state stay in memory. Build 13 adds no key: the
   categories are computed from the project on each change, the Properties
   tables are filled when the dialog opens, and `charmap.lang` (the picked
-  language) stays in memory.
+  language) stays in memory. Build 14 adds no key: the preview presets and
+  the Scripts rows are computed from the project, and `charmap.picked` (the
+  clicked character whose details show in `#cm-info`) stays in memory.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -1060,6 +1137,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `29ebde0` | Build 12 row and the Build 12 checks added to the build history |
 | 13 | `1038aa3` | Font manager utility tools from Font Manager (github.com/FontManager/font-manager): font categories (`js/classify.js`), Font properties dialog, character map language filter; `build.json` revision 14, build 13. Tests 192 |
 | docs | `6afd933` | Build 13 row and the Build 13 checks added to the build history |
+| 14 | `PENDING` | Typestash library tools from Typestash (github.com/jatinkrmalik/typestash): preview presets with a Script list (`js/scripts.js`), Scripts coverage in Languages, glyph details in the character map; `build.json` revision 15, build 14. Tests 200 |
+| docs | `PENDING` | Build 14 row and the Build 14 checks added to the build history |
 
 ## Docs index
 
@@ -1093,18 +1172,24 @@ root git is a different repo: never stage or commit FontCraft there.
    characters in the grid and offer Generate from the Languages dialog; a
    font collection view (folders of projects in this browser) would be the
    first step toward collections.
-6. **Element tools, next steps:** a live preview in the Transform dialog,
+6. **Typestash tools, next steps:** more preview presets (a paragraph, a
+   web-safe stack of sizes), a "fonts that have…" search over the character
+   map, script coverage of the source font alone, generated glyphs for a
+   whole script at once, a compare of more than two fonts (the project, its
+   source and saved library entries) and metric bars (x-height, width) in
+   Compare.
+7. **Element tools, next steps:** a live preview in the Transform dialog,
    Add extrema and Cleanup glyph over all outlined glyphs in one press, a
    problem row in Validate that picks the problem points on the canvas, and
    a way to pick the glyph to transform from inside the dialog (it is modal
    today, so pick the glyph first). Hinting and OpenType layout tables (GSUB)
    are much larger jobs and stay out for now.
-7. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+8. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-8. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+9. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-9. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+10. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -1113,7 +1198,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (192 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (200 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

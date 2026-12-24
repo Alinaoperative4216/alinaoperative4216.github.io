@@ -49,6 +49,7 @@
   const Specimen = window.FontCraftSpecimen;
   const Style = window.FontCraftStyle;
   const Classify = window.FontCraftClassify;
+  const Scripts = window.FontCraftScripts;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -143,7 +144,7 @@
   // Build 12: command palette, specimen sheet and character map (ZFontManager studio tools).
   const palette = { shown: [], active: -1 }; // the filtered entries and the picked row
   const specimen = { face: null, family: '', loading: false, name: '', ready: false, note: '' };
-  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, lang: '', note: '' };
+  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, lang: '', note: '', picked: null };
   const CM_STEP = 240;
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
@@ -2596,6 +2597,31 @@
     });
   }
 
+  /* Build 14: the note under the presets says how much of the chosen sample
+   * text (a preset or a script sample) this font has. Typestash's Scripts menu. */
+  function renderPreviewPreset(text) {
+    const note = $('pv-preset-note');
+    if (!note) return;
+    const hit = Scripts.match(text);
+    const sel = $('pv-script');
+    if (sel) sel.value = hit && hit.kind === 'script' ? hit.id : '';
+    if (!hit) { note.hidden = true; note.textContent = ''; return; }
+    const st = Scripts.textStats(fontCodepoints(), text);
+    let msg = (hit.kind === 'script' ? 'Script: ' : 'Preset: ') + hit.label + '. This font has ' + st.have + ' of ' + st.total + ' characters of the sample';
+    if (!st.have) msg += '; no character of it is in this font yet.';
+    else if (st.missing) msg += ' (' + st.missing + ' missing).';
+    else msg += '. Complete.';
+    note.textContent = msg;
+    note.hidden = false;
+  }
+
+  function applyPresetText(text) {
+    preview.text = text;
+    const sample = $('pv-sample');
+    if (sample) sample.value = text;
+    renderPreview();
+  }
+
   function renderPreview() {
     const familyCss = preview.family ? '"' + preview.family + '", serif' : 'Georgia, serif';
     const text = preview.text || '';
@@ -2611,6 +2637,7 @@
       test.style.textAlign = preview.align;
       applyGuides(test, preview.size, preview.guides);
     }
+    renderPreviewPreset(text);
 
     // Waterfall: the sample at the ladder of sizes 8 to 120 pt.
     const wf = $('pv-waterfall');
@@ -4389,6 +4416,41 @@
         ? 'Generate ' + cov.missing.length + ' missing glyph' + (cov.missing.length === 1 ? '' : 's')
         : 'Nothing missing';
     }
+    renderScripts(haveSet);
+  }
+
+  /* Build 14: writing systems, like the Scripts menu of Typestash. */
+  function renderScripts(haveSet) {
+    const host = $('lang-scripts');
+    if (!host) return;
+    const rows = Scripts.list(haveSet);
+    host.textContent = '';
+    rows.forEach(function (row) {
+      const wrap = document.createElement('div');
+      wrap.className = 'script-row ' + row.state;
+      wrap.dataset.script = row.id;
+      wrap.title = row.name + ': ' + row.have.length + ' of ' + row.total + ' characters in this font (' + row.state + ').';
+      const name = document.createElement('span');
+      name.className = 'script-name';
+      name.textContent = row.name;
+      const count = document.createElement('span');
+      count.className = 'script-count';
+      count.textContent = row.have.length + ' / ' + row.total;
+      const state = document.createElement('span');
+      state.className = 'script-state';
+      state.textContent = row.state;
+      const bar = document.createElement('span');
+      bar.className = 'script-bar';
+      const fill = document.createElement('span');
+      fill.className = 'script-fill';
+      fill.style.width = Math.round(row.have.length / row.total * 100) + '%';
+      bar.appendChild(fill);
+      wrap.appendChild(name);
+      wrap.appendChild(count);
+      wrap.appendChild(state);
+      wrap.appendChild(bar);
+      host.appendChild(wrap);
+    });
   }
 
   function openLanguages() {
@@ -4805,9 +4867,32 @@
     charmap.family = '';
   }
 
+  /* Build 14: glyph details of the picked character (Typestash glyph map:
+   * click to inspect). */
+  function charmapInfoText(cp) {
+    const g = Model.glyphFor(state.font, cp);
+    const name = g ? g.name : Model.glyphName(cp);
+    const head = charText(cp) + ' \u00b7 ' + codeLabel(cp) + ' \u00b7 glyph ' + name;
+    if (!g) return head + ' \u00b7 in the source font only (not in this project yet)';
+    let text = head + ' \u00b7 advance ' + g.advance;
+    const shapes = g.contours.length;
+    if (!shapes) return text + ' \u00b7 no outlines yet';
+    let points = 0;
+    g.contours.forEach(function (c) { points += c.length; });
+    return text + ' \u00b7 ' + shapes + (shapes === 1 ? ' shape' : ' shapes') + ', ' + points + (points === 1 ? ' point' : ' points');
+  }
+
+  function renderCharmapInfo() {
+    const info = $('cm-info');
+    if (!info) return;
+    if (charmap.picked === null) { info.textContent = 'Click a character to copy it and see its glyph details here.'; return; }
+    info.textContent = charmapInfoText(charmap.picked);
+  }
+
   function openCharmap() {
     charmap.shown = CM_STEP;
     charmap.note = '';
+    charmap.picked = null;
     $('cm-size').value = String(charmap.size);
     $('cm-size-out').textContent = charmap.size + ' px';
     $('cm-lang').value = charmap.lang || '';
@@ -4843,6 +4928,7 @@
     const cov = lang ? Langs.coverage(all, lang) : null;
     const want = lang ? new Set(Langs.chars(lang)) : null;
     const list = want ? all.filter(function (cp) { return want.has(cp); }) : all;
+    if (charmap.picked !== null && list.indexOf(charmap.picked) < 0) charmap.picked = null;
     const count = $('cm-count');
     if (count) {
       if (lang) {
@@ -4864,11 +4950,12 @@
     shown.forEach(function (cp) {
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = 'cm-cell';
+      cell.className = 'cm-cell' + (cp === charmap.picked ? ' sel' : '');
       cell.dataset.cp = String(cp);
       cell.textContent = String.fromCodePoint(cp);
       cell.title = codeLabel(cp) + ' \u00b7 ' + Model.glyphName(cp) + ' \u00b7 click to copy';
       cell.setAttribute('aria-label', 'Copy ' + codeLabel(cp) + ' ' + Model.glyphName(cp));
+      if (cp === charmap.picked) cell.setAttribute('aria-pressed', 'true');
       grid.appendChild(cell);
     });
     const more = $('cm-more');
@@ -4885,6 +4972,7 @@
       else if (lang) text = 'Filtered to ' + lang.name + ' (' + cov.total + ' characters), like the Language Support list of Font Manager.';
       status.textContent = text;
     }
+    renderCharmapInfo();
   }
 
   // ---- font categories and properties (Build 13, Font Manager) ----
@@ -5113,6 +5201,13 @@
     copyText(charText(cp), 'character');
     cell.classList.add('copied');
     setTimeout(function () { cell.classList.remove('copied'); }, 400);
+    // Build 14: the clicked character is also the picked one; its details show below the grid.
+    charmap.picked = cp;
+    const grid = $('cm-grid');
+    grid.querySelectorAll('.cm-cell.sel').forEach(function (el) { el.classList.remove('sel'); el.removeAttribute('aria-pressed'); });
+    cell.classList.add('sel');
+    cell.setAttribute('aria-pressed', 'true');
+    renderCharmapInfo();
   });
   $('cm-size').addEventListener('input', function () {
     const v = Number($('cm-size').value);
@@ -5239,6 +5334,27 @@
   $('pv-sample').addEventListener('input', function () {
     preview.text = $('pv-sample').value;
     renderPreview();
+  });
+  // Build 14: preview presets and the Scripts menu (Typestash).
+  Scripts.PRESETS.forEach(function (preset) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn pv-preset';
+    btn.dataset.preset = preset.id;
+    btn.textContent = preset.label;
+    btn.title = preset.text;
+    btn.addEventListener('click', function () { applyPresetText(preset.text); });
+    $('pv-preset-btns').appendChild(btn);
+  });
+  Scripts.SCRIPTS.forEach(function (script) {
+    const opt = document.createElement('option');
+    opt.value = script.id;
+    opt.textContent = script.name;
+    $('pv-script').appendChild(opt);
+  });
+  $('pv-script').addEventListener('change', function () {
+    const text = Scripts.sample($('pv-script').value);
+    if (text) applyPresetText(text); else renderPreview();
   });
   $('pv-size').addEventListener('input', function () {
     preview.size = clamp(Math.round(Number($('pv-size').value) || 36), 8, 120);

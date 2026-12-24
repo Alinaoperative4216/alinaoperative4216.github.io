@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 13).
+Last update: December 23, 2026 (Build 14).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -27,6 +27,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/snap.js` | `window.FontCraftSnap` | `require('./js/snap.js')` |
 | `js/langs.js` | `window.FontCraftLangs` | `require('./js/langs.js')` |
 | `js/classify.js` | `window.FontCraftClassify` | `require('./js/classify.js')` |
+| `js/scripts.js` | `window.FontCraftScripts` | `require('./js/scripts.js')` |
 | `js/palette.js` | `window.FontCraftPalette` | `require('./js/palette.js')` |
 | `js/specimen.js` | `window.FontCraftSpecimen` | `require('./js/specimen.js')` |
 | `js/style.js` | `window.FontCraftStyle` | `require('./js/style.js')` |
@@ -36,7 +37,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, app.
+classify, scripts, app.
 
 ## `js/model.js`
 
@@ -588,6 +589,38 @@ Properties). Browser global `window.FontCraftClassify`; Node
   (the rest dropped, 63 characters at most); `Untitledfont-Regular` when
   both parts are empty.
 
+## `js/scripts.js`
+
+Script coverage and preview presets (Build 14, from Typestash's Scripts menu
+and preview presets). Browser global `window.FontCraftScripts`; Node
+`require('./js/scripts.js')`.
+
+- `SCRIPTS` — twelve writing systems in the Scripts order, each
+  `{ id, name, sample, chars }`: `latin` (52: A–Z, a–z), `cyrillic` (66:
+  А–Я, а–я, Ё, ё), `greek` (49: Α–Ω without the unassigned U+03A2, α–ω,
+  final sigma ς), `arabic` (28 letters), `hebrew` (27: U+05D0–U+05EA with
+  the final forms), `devanagari` (53: U+0905–U+0939), `bengali` (53:
+  U+0985–U+09B9), `tamil` (53: U+0B85–U+0BB9), `thai` (46: U+0E01–U+0E2E),
+  `cjk` (8), `hangul` (11) and `kana` (12). For `cjk`, `hangul` and `kana`
+  `chars` is the different non-space characters of the sample text; every
+  script also has a `sample` sentence in its script.
+- `PRESETS` — `[{ id, label, text }]`: `pangram`, `alphabet`, `numbers`,
+  `punctuation`.
+- `textChars(text)` → the different non-space code points of a text, in
+  first-seen order.
+- `coverage(present, script)` → `{ id, name, total, have, missing, state }`:
+  `present` is an array or Set of code points; `script` is a script object
+  or an id; `have` and `missing` are code point arrays in script order;
+  `state` is `'None'` (nothing), `'Complete'` (all) or `'Partial'`; null
+  for an unknown script.
+- `list(present)` → one coverage row for each script, in `SCRIPTS` order.
+- `sample(id)` → the sample text of a script; `''` for an unknown id.
+- `textStats(present, text)` → `{ total, have, missing }` numbers: the
+  different non-space characters of `text` and how many are in `present`.
+- `preset(id)` → the preset object or null.
+- `match(text)` → `{ kind: 'preset' | 'script', id, label }` when `text` is
+  exactly a preset text or a script sample; null otherwise.
+
 ## `js/palette.js`
 
 Command palette rules (Build 12, from ZFontManager's command palette). Browser
@@ -676,7 +709,7 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–13: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–14: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
@@ -705,4 +738,10 @@ the categories on each change, `openProperties` fills the three tables of
 `#properties-dialog` when it opens, and the character map state (`charmap`)
 gains `lang`, the picked language of `#cm-lang` (`''` = all characters).
 `renderCharmap` lists `Langs.chars(lang)` and counts with `Langs.coverage`
-(`have.length` of `total`, `missing.length` missing).
+(`have.length` of `total`, `missing.length` missing). Build 14 adds no key:
+`renderPreviewPreset` fills `#pv-preset-note` from `Scripts.match` and
+`Scripts.textStats` when the sample text is a preset or a script sample;
+`renderScripts` fills `#lang-scripts` from `Scripts.list`; `charmap.picked`
+(the clicked character, shown with `sel` and `aria-pressed`) and `#cm-info`
+(`charmapInfoText`: code point, glyph name, advance, shapes and points)
+stay in memory.

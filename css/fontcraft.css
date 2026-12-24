@@ -979,3 +979,26 @@ select.btn { padding: 4px 6px; }
 }
 .prop-table td { padding: 4px 0; vertical-align: top; overflow-wrap: anywhere; }
 .prop-table tr + tr th, .prop-table tr + tr td { border-top: 1px solid var(--line); }
+
+/* Build 14: preview presets, script coverage and glyph details (Typestash). */
+.pv-presets { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.pv-presets-lbl { font-size: 12px; color: var(--muted); }
+.pv-preset-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.pv-preset { padding: 4px 10px; font-size: 12px; }
+.pv-script-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; }
+.pv-script-field select { font-size: 12px; padding: 3px 6px; }
+.pv-preset-note { margin: 0 0 8px; font-weight: 600; color: var(--fg); }
+.lang-scripts-h { margin: 12px 0 2px; font-size: 13px; }
+.lang-scripts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 8px; margin-top: 6px; }
+.script-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px;
+  padding: 5px 8px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); font-size: 12px;
+}
+.script-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.script-count { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.script-state { font-size: 11px; font-weight: 600; color: var(--muted); }
+.script-row.Complete .script-state { color: var(--fg); }
+.script-bar { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.script-fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.cm-info { margin: 8px 0 0; min-height: 1.4em; font-size: 12px; font-weight: 600; color: var(--fg); }
+.cm-cell.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
