@@ -19,7 +19,10 @@ from Font Manager: font categories, Font properties dialog, character map
 language filter) live in `js/classify.js` and `js/app.js`. The Typestash
 library tools (Build 14, from Typestash: preview presets with script
 samples, the Scripts coverage list and glyph details in the character map)
-live in `js/scripts.js` and `js/app.js`.
+live in `js/scripts.js` and `js/app.js`. The font set tools (Build 15, from
+FontWizard: project Backups, preflight Checks in Font properties, Copy
+characters from the source font) live in `js/backup.js`, `js/preflight.js`,
+`js/sourcecopy.js` and `js/app.js`.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -63,6 +66,7 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
              js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js \
              js/palette.js js/specimen.js js/style.js js/classify.js js/scripts.js \
+             js/backup.js js/preflight.js js/sourcecopy.js \
              js/view.js js/woff.js \
              js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test
@@ -78,6 +82,7 @@ try the flow; in your report say what you checked and what you did not.
 - localStorage `fontcraft.library.v1` — library source: `{ source: 'auto' | 'custom', url }`
 - localStorage `fontcraft.theme.v1` — colour theme id: `system` (default) or `light`, `dark`, `solarized`, `dracula`, `nord`, `gruvbox`, `one-dark`
 - localStorage `fontcraft.appearance.v1` — accent colour and interface font: `{ accent: null | '#rrggbb', font: 'default' | 'serif' | 'mono' }` (Build 12)
+- localStorage `fontcraft.backups.v1` — project backups: array of `{ id, at, family, style, glyphs, chars, size, text }`, newest first, at most 3 (Build 15)
 - IndexedDB `fontcraft` → object store `sources` — imported source font bytes
 
 ## Ship

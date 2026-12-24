@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 14).
+Last update: December 24, 2026 (Build 15).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -28,6 +28,9 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/langs.js` | `window.FontCraftLangs` | `require('./js/langs.js')` |
 | `js/classify.js` | `window.FontCraftClassify` | `require('./js/classify.js')` |
 | `js/scripts.js` | `window.FontCraftScripts` | `require('./js/scripts.js')` |
+| `js/backup.js` | `window.FontCraftBackup` | `require('./js/backup.js')` |
+| `js/preflight.js` | `window.FontCraftPreflight` | `require('./js/preflight.js')` |
+| `js/sourcecopy.js` | `window.FontCraftSourceCopy` | `require('./js/sourcecopy.js')` |
 | `js/palette.js` | `window.FontCraftPalette` | `require('./js/palette.js')` |
 | `js/specimen.js` | `window.FontCraftSpecimen` | `require('./js/specimen.js')` |
 | `js/style.js` | `window.FontCraftStyle` | `require('./js/style.js')` |
@@ -37,7 +40,7 @@ global; in Node `require('./js/…')` returns the same API.
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
 starter, send, fontlib, clean, snap, langs, palette, specimen, style,
-classify, scripts, app.
+classify, scripts, backup, preflight, sourcecopy, app.
 
 ## `js/model.js`
 
@@ -621,6 +624,77 @@ and preview presets). Browser global `window.FontCraftScripts`; Node
 - `match(text)` → `{ kind: 'preset' | 'script', id, label }` when `text` is
   exactly a preset text or a script sample; null otherwise.
 
+## `js/backup.js`
+
+Project backups (Build 15, from FontWizard's backup and restore). Browser
+global `window.FontCraftBackup`; Node `require('./js/backup.js')`.
+
+- `KEY` `'fontcraft.backups.v1'`, `MAX` 3 (the newest backups kept).
+- `create(text, info, at, id)` → entry `{ id, at, family, style, glyphs,
+  chars, size, text }`: `size` is the length of `text` in characters, `at`
+  an ISO date-time; `info` = `{ family, style, glyphs, chars }`; null when
+  `text`, `at` or `id` is empty. `id` defaults to a short made-up id.
+- `clean(raw)` → a clean list from a JSON text, array or null: valid entries
+  only, newest first by `at`, at most `MAX`.
+- `add(list, entry)` → new list with `entry` first, capped at `MAX` (a
+  fourth backup drops the oldest); the input list is not changed. A null
+  `entry` returns a clean copy.
+- `remove(list, id)` → new list without that backup.
+- `label(entry)` → `Family · Style` (fallbacks `Untitled font` and
+  `Regular`).
+
+## `js/preflight.js`
+
+Preflight checks (Build 15, from FontWizard's `checks.py`). Browser global
+`window.FontCraftPreflight`; Node `require('./js/preflight.js')`.
+
+- `GLYPH_LIMIT` 1024 (the most glyphs one project holds, as
+  `Model.LIMITS.glyphs`).
+- `run(font, ctx)` → `{ rows, counts, summary }`. `ctx` = `{ chars,
+  outlined, projectGlyphs, limit, source }`: `chars` the characters of the
+  project and its source font, `outlined` how many of them have outlines,
+  `projectGlyphs` the project glyphs (default: the glyphs of `font`),
+  `limit` the glyph limit (default 1024), `source` null, `{ state:
+  'connected', file, glyphs }` or `{ state: 'off', file, glyphs }`. `rows`
+  are six `{ id, label, state, text }` in this order: `names` (Names; warn
+  when the family is empty or `Untitled font`), `credit` (Designer and
+  licence; ok with both, else note), `outlines` (Outlines; warn when
+  `outlined` is 0, else ok `N of M characters have outlines.`), `kerning`
+  (Kerning; ok with pairs, else note `No kerning pairs yet.`), `source`
+  (Source font; ok without a source, ok `Connected: <file>, N glyphs. Its
+  characters count and merge on export.` when connected, warn when a link
+  exists but the bytes are not connected or `state` is `off`), `size`
+  (Project size; ok `N glyphs in the project (limit 1024).`, note from 80%
+  of the limit). `state` is `'ok'`, `'note'` or `'warn'`; `counts` = `{ ok,
+  note, warn }`; `summary` = `Preflight: 6 ok. All checks pass. Ready to
+  export.`, `Preflight: 5 ok, 1 note. Ready to export; the note is
+  optional.` or `Preflight: 2 ok, 2 notes, 2 warnings. Fix the warnings
+  before export.`
+
+## `js/sourcecopy.js`
+
+Copying characters from the source font (Build 15, from FontWizard's glyph
+transplant). Browser global `window.FontCraftSourceCopy`; Node
+`require('./js/sourcecopy.js')`.
+
+- `LATIN_START` 0x20, `LATIN_END` 0x2E80 (FontWizard's Latin set: U+0020 up
+  to U+2E7F; Cyrillic and Greek below U+2E80 count as inside).
+- `inLatin(cp)` → true for a code point in that range.
+- `plan(cps, existing, opts)` → `{ cps, copy, skipped, outside, invalid,
+  full, extra }`. `cps` are the source code points, `existing` the code
+  points already in the project (array or Set); `opts` = `{ mode: 'all' |
+  'latin', replace, limit }`. `cps` is every usable candidate in code point
+  order; `copy` is what fits under `limit` (existing characters when
+  `replace` is true, else only the new ones); `skipped` are the characters
+  already in the project (not replaced), `outside` those outside the Latin
+  set in `latin` mode, `invalid` controls and surrogates; `full` is true
+  when `limit` cut the list and `extra` is the rest.
+- `describe(plan)` → one sentence, e.g. `161 characters will be copied.`,
+  `159 characters will be copied (2 outside the Latin set).`, `Nothing to
+  copy (161 already in this project).` or `3 characters will be copied (1
+  already in this project; 2 left in the source font because the project is
+  full).`
+
 ## `js/palette.js`
 
 Command palette rules (Build 12, from ZFontManager's command palette). Browser
@@ -744,4 +818,8 @@ gains `lang`, the picked language of `#cm-lang` (`''` = all characters).
 `renderScripts` fills `#lang-scripts` from `Scripts.list`; `charmap.picked`
 (the clicked character, shown with `sel` and `aria-pressed`) and `#cm-info`
 (`charmapInfoText`: code point, glyph name, advance, shapes and points)
-stay in memory.
+stay in memory. Build 15 adds `fontcraft.backups.v1` (`FontCraftBackup.KEY`):
+an array of `{ id, at, family, style, glyphs, chars, size, text }`, newest
+first, at most 3; `loadBackups` reads it at start and every change writes it
+back. The preflight report is computed in `openProperties` and the source
+copy plan in `renderSourceCopy`; neither adds a key.

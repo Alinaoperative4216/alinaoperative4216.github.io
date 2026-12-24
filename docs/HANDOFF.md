@@ -1,6 +1,6 @@
 # FontCraft — handoff and project map
 
-Last update: December 23, 2026 (Build 14).
+Last update: December 24, 2026 (Build 15).
 
 This page is the short way into the project. It says where the work lives, what
 the app does now, how to check a change, how to ship it, and what comes next.
@@ -21,36 +21,118 @@ the app does now, how to check a change, how to ship it, and what comes next.
 | ZFontManager (read) | <https://github.com/TheHolyOneZ/ZFontManager> — ZFontManager, a desktop font manager (Tauri 2, Rust, React 19; GPL-3.0; site `zsync.eu/zfontmanager`). Model for the Build 12 tools: the command palette (`Ctrl+K`), Export specimen (PNG), Character map, and "Make a theme your own" (accent colour, interface font). No code copied; `js/palette.js`, `js/specimen.js`, `js/style.js` and `js/app.js` are fresh JavaScript. |
 | Font Manager (read) | <https://github.com/FontManager/font-manager> — Font Manager, a GTK desktop font manager (C and Vala; GPL-3.0; site `fontmanager.github.io`). Model for the Build 13 tools: automatic font Categories (Weight, Width, Slant, Spacing), the Properties tab metadata and the Language Support filter of the character map. No code copied; `js/classify.js` and `js/app.js` are fresh JavaScript. |
 | Typestash (read) | <https://github.com/jatinkrmalik/typestash> — Typestash, a self-hosted font library (Python standard-library server, plain JavaScript page; MIT; site `typestash.j47.in`). Model for the Build 14 tools: preview presets and the Scripts menu (script support of twelve writing systems) and the glyph map (click to inspect). No code copied; `js/scripts.js` and `js/app.js` are fresh JavaScript. |
+| FontWizard (read) | <https://github.com/karnyadavdev/FontWizard> — FontWizard, a Windows 10/11 system font changer (Python and Qt, MIT, about v6.0.0): style variant weight cards with closest-weight matching, Local Fonts folder, Fetch Fonts cloud catalog, preflight checks, glyph and identity transplant, backup and restore of the system fonts. Read: README and source; no code is copied |
 | Plugin vector code | PluginsCraft `include/craft-polyclip.js` (polygon-clipping 0.15.7, MIT), vendored as `js/vendor/craft-polyclip.js` |
 
 GitHub Pages serves the same folder that holds the code. There is no build
 output and no second copy to keep in step. A push to `main` changes the live
 site. `index.html` must stay at the repo root for Pages to find it.
 
-## State of the work (Build 14)
+## State of the work (Build 15)
 
-- `build.json`: app `fontcraft`, version 1, revision 15, build 14. The bottom
-  bar reads `Build <build>` (14); the badge reads `v1 · 15`. `#build-rev` has
-  a static fallback (` · 15`), so the revision also shows on `file://`.
-- Tests: 200, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
+- `build.json`: app `fontcraft`, version 1, revision 16, build 15. The bottom
+  bar reads `Build <build>` (15); the badge reads `v1 · 16`. `#build-rev` has
+  a static fallback (` · 16`), so the revision also shows on `file://`.
+- Tests: 218, all pass (`npm test` in this folder): `model` 22, `sfnt` 6,
   `ttf` 14, `vector` 8, `curve` 12, `trace` 7, `woff` 10, `spacing` 11,
   `zip` 5, `starter` 5, `send` 6, `fontlib` 20, `clean` 23, `snap` 7,
   `langs` 5, `palette` 5, `specimen` 6, `style` 5, `classify` 8, `scripts` 8,
-  `view` 7.
+  `backup` 6, `preflight` 6, `sourcecopy` 6, `view` 7.
 - No build step, no backend, no API keys. Static HTML, CSS and classic JS.
   `AGENTS.md` at the repo root tells coding agents the layout, rules and ship
   steps.
 - The page still opens offline by double-click on `index.html` (classic
   scripts, no ES modules; no network calls on load). The first download of a
   Craft Fonts entry and the **Library…** dialog need a network link.
-- Module `?v=` marks: `css/fontcraft.css`, `js/scripts.js`, `js/app.js` at
-  `?v=14`; `js/classify.js` at `?v=13`; `js/palette.js`, `js/specimen.js`,
+- Module `?v=` marks: `css/fontcraft.css`, `js/backup.js`, `js/preflight.js`,
+  `js/sourcecopy.js`, `js/app.js` at `?v=15`; `js/scripts.js` at `?v=14`;
+  `js/classify.js` at `?v=13`; `js/palette.js`, `js/specimen.js`,
   `js/style.js` at `?v=12`; `js/curve.js`, `js/snap.js`, `js/langs.js` at
   `?v=11`; `js/clean.js` at `?v=10`; `js/fontlib.js` at `?v=9`; `js/ttf.js`,
   `js/woff.js`, `js/spacing.js`, `js/vendor/brotli-encode.js` at `?v=8`;
   `js/zip.js`, `js/starter.js`, `js/send.js` at `?v=7`; `js/vector.js`,
   `js/trace.js` at `?v=5`; `js/view.js` at `?v=4`; the rest at `?v=3`.
-  25 classic scripts.
+  28 classic scripts.
+- Build 15 check (real Chromium in the VM on the local server, 1280×800 and
+  600×900; `file://` offline; no page errors, no console errors): 35 checks
+  pass.
+  - Tests: 218 pass (`test/backup.test.js` 6, `test/preflight.test.js` 6,
+    `test/sourcecopy.test.js` 6 new).
+  - Page: 28 scripts, 0 modules; badge `v1 · 16`, `#build-rev` ` · 16`,
+    `#status-build` `Build 15`, `#about-build` `FontCraft v1 · Build 15`
+    (the About text names FontWizard); `js/backup.js?v=15`,
+    `js/preflight.js?v=15`, `js/sourcecopy.js?v=15`, `js/app.js?v=15`, CSS
+    `?v=15`; `FontCraftBackup`, `FontCraftPreflight` and
+    `FontCraftSourceCopy` loaded; File menu `Backups…` (`backups`);
+    `#backups-dialog` (`#backup-list`, `#backup-now`, `#backup-note`);
+    `#prop-checks`, `#prop-checks-summary`; `#copy-source-btn`;
+    `#sourcecopy-dialog` (`#sc-mode-all`, `#sc-mode-latin`, `#sc-replace`,
+    `#sc-plan`, `#sc-note`, `#sc-copy`, `#sc-close`).
+  - Test project (B15 Test: family `B15 Test`, Regular, designer Grace
+    Hopper, licence MIT, 1 kerning pair A/V −60; 162 glyphs incl. notdef —
+    the 95 base characters plus U+00C0–U+00FF, U+3000 and U+4E00, a 4-point
+    box and advance 600 in each of the 160 outlined characters; 161
+    characters, 79,420 characters of JSON) and a source TTF built from it
+    with `TTF.buildTTF` (6,712 bytes, 162 glyphs, 161 characters):
+    - Font properties: Checks 6 ok — `✓Names` `Family "B15 Test", style
+      "Regular".`; `✓Designer and licence` `Designer Grace Hopper, licence
+      MIT.`; `✓Outlines` `160 of 161 characters have outlines.`;
+      `✓Kerning` `1 kerning pair in this project.`; `✓Source font` `No
+      source font: every glyph is in the project.`; `✓Project size` `162
+      glyphs in the project (limit 1024).`; summary `Preflight: 6 ok. All
+      checks pass. Ready to export.` The dialog fits 1280×800 and 600×900
+      (the checks table stays inside the dialog width).
+    - Backups: empty state `No backups yet. Press Back up now to keep a copy
+      of this project here.`; Back up now → row `B15 Test · Regular`, meta
+      `24 Dec 2026, 00:49 · 162 glyphs · 161 characters · 79,420 characters
+      of JSON`, note `Backed up B15 Test · Regular (162 glyphs). 1 of 3
+      backups kept.`, one entry in `fontcraft.backups.v1` with the exact
+      project text. Family → `B15 Edited`; back up → rows newest first
+      `B15 Edited · Regular`, `B15 Test · Regular`, note `Backed up B15
+      Edited · Regular (162 glyphs). 2 of 3 backups kept.`, 2 entries.
+      Delete first → one row `B15 Test · Regular`, note `Deleted the
+      backup. 1 of 3 backups kept.`, 1 entry. Restore → project `B15 Test`,
+      note `Restored the backup of B15 Test · Regular. Ctrl+Z brings the
+      project back.`, Categories note `From the style name and 160 outlined
+      characters; mean advance 600 units (60% of the em).`, one row kept.
+      Close, `Ctrl+Z` → project `B15 Edited`, status `Undone.`. Three more
+      backups → 3 rows (all `B15 Edited · Regular`, the oldest `B15 Test`
+      backup dropped), note `Backed up B15 Edited · Regular (162 glyphs). 3
+      of 3 backups kept.`, 3 entries. Reload → project `B15 Edited`, 3
+      backups still there.
+    - Import the source TTF (`#font-file`): Source font `b15_source.ttf ·
+      162 glyphs · 1000 units per em`, `#copy-source-btn` shown (hidden
+      before). Properties → Kerning note `No kerning pairs yet.`, Source
+      font `Connected: b15_source.ttf, 162 glyphs. Its characters count and
+      merge on export.`, Project size `1 glyph in the project (limit
+      1024).`, Glyphs `0 in the project, 161 characters`, summary
+      `Preflight: 5 ok, 1 note. Ready to export; the note is optional.`
+    - Copy characters from the source (`#copy-source-btn`): all → `161
+      characters will be copied. Free glyph slots in this project: 1023 of
+      1024.`, button `Copy 161 characters`; Latin range only → `159
+      characters will be copied (2 outside the Latin set). Free glyph slots
+      in this project: 1023 of 1024.`, button `Copy 159 characters`; Copy →
+      `Copied 161 characters from the source font into this project.`, plan
+      `Nothing to copy (161 already in this project). Free glyph slots in
+      this project: 862 of 1024.`, button disabled `Nothing to copy`.
+      Replace → `161 characters will be copied. Free glyph slots in this
+      project: 862 of 1024.`, button `Copy 161 characters` enabled. Close,
+      Properties → Glyphs `161 in the project, 161 characters`, Outlines
+      `160 characters, 160 outlines, 640 points`. `Ctrl+Z` → Glyphs `0 in
+      the project, 161 characters`, Outlines `0 characters, 0 outlines, 0
+      points`. The dialog fits 600×900.
+  - 600×900: Properties dialog with Checks, Backups dialog with a row and
+    the source copy dialog all fit (width ≤ 568); screenshots viewed at
+    1280×800 and 600×900 (`tmp/b15_*.png`; the tmp files are not committed).
+  - Offline `file://`: 28 scripts, 0 modules, no network requests,
+    `#build-rev` ` · 16`, Build 15, new UI and globals present; blank font
+    (`Untitled font`): Checks — `!Names` (warn), `·Designer and licence`
+    (note), `!Outlines` (warn), `·Kerning` (note), `✓Source font` (ok),
+    `✓Project size` `96 glyphs in the project (limit 1024).` (ok), summary
+    `Preflight: 2 ok, 2 notes, 2 warnings. Fix the warnings before export.`;
+    Backups: empty state, back up now → `Untitled font · Regular`, note
+    `Backed up Untitled font · Regular (96 glyphs). 1 of 3 backups kept.`;
+    no page errors or console errors.
 - Build 14 check (real Chromium in the VM on the local server, 1280×800 and
   600×900; `file://` offline; no page errors, no console errors): 34 checks
   pass.
@@ -618,7 +700,7 @@ site. `index.html` must stay at the repo root for Pages to find it.
   - Noto Sans Arabic Regular (1,711 glyphs) imported, U+0628 opened
     (3 shapes, 51 points), exported 155,596 bytes, Font check pass.
 
-## What the app is (Build 14)
+## What the app is (Build 15)
 
 FontCraft is an offline font studio and creation tool. The full spec and the
 short plan are in [SPEC.md](SPEC.md); export/import notes are in
@@ -741,6 +823,33 @@ Built so far:
      uploads, favourites, collections and notes, categories, variable axes,
      OpenType feature switches, pairings, an eight-font compare, downloads,
      duplicates and issues, its themes, the welcome tour and settings page.
+   - **Font set tools (Build 15):** from FontWizard
+     (github.com/karnyadavdev/FontWizard, MIT; no code copied). **Backups**
+     (`js/backup.js`, `FontCraftBackup`; File › `Backups…`,
+     `#backups-dialog`): `#backup-now` keeps a copy of the project text in
+     `fontcraft.backups.v1` (at most 3, newest first — `add` drops the
+     oldest); rows (`.bk-row`) show `Backup.label(entry)` and `backupWhen`
+     plus glyph, character and JSON size; Restore (`restoreBackup`) parses
+     the text and replaces `state.font` inside `mutate` (one undo step,
+     `Ctrl+Z` brings the current project back) and reconnects the source
+     font from IndexedDB (`restoreSource(true)`) when the link changed;
+     Delete removes one entry. **Preflight checks** (`js/preflight.js`,
+     `FontCraftPreflight`; `renderPreflight` in `openProperties`): six rows
+     — Names, Designer and licence, Outlines, Kerning, Source font, Project
+     size — with states ok / note / warn (`✓` / `·` / `!`) and a summary
+     line; nothing blocks a save. **Copy characters from the source**
+     (`js/sourcecopy.js`, `FontCraftSourceCopy`; `#copy-source-btn` in the
+     Source font block, shown only when a source font is connected and
+     linked; `#sourcecopy-dialog`): `SourceCopy.plan` and `describe` preview
+     the copy — all characters or the Latin range U+0020–U+2E7F, with
+     **Replace characters that are already in this project**; the free
+     slots are `Model.LIMITS.glyphs` (1024) minus the project glyphs and
+     Replace adds back the characters already in the project; Copy makes
+     each planned character a project glyph (advance and contours from the
+     source) in one `mutate` step. Not from FontWizard: changes to the
+     system fonts of Windows (registry, WinSxS, admin rights, restart), the
+     style-slot weight cards, the Local Fonts folder, the Fetch Fonts cloud
+     catalog and identity transplant.
    - **Zoom and pan (Build 4):** `js/view.js` (`FontCraftView`) lays the glyph
      box on the canvas: zoom 1 = fit, 25%–800% in 25% steps, pan in font
      units. Zoom buttons, View menu, `Ctrl+=` / `Ctrl+−`; Fit = `F`, `Ctrl+0`,
@@ -987,6 +1096,9 @@ saved in the project file.
     js/style.js             appearance helpers: accent presets, interface fonts, contrast ink, soft accent, saved appearance clean-up
     js/classify.js           font categories (Font Manager): weight and slant from the style, width and spacing from advances, names
     js/scripts.js            script coverage and preview presets (Typestash): writing systems, samples, text stats, presets, match
+    js/backup.js             project backups (FontWizard): entries, clean, add, remove, label, at most 3
+    js/preflight.js          preflight checks (FontWizard): names, credit, outlines, kerning, source, size
+    js/sourcecopy.js         copy characters from the source font (FontWizard): Latin range, plan, describe
     js/vendor/craft-polyclip.js  polygon-clipping 0.15.7 (MIT), from PluginsCraft
     js/vendor/brotli-encode.js   Brotli encoder + decoder from npm brotli 1.3.3 (MIT): window.FontCraftBrotli, FontCraftBrotliDecode
     js/craft-fonts.js       catalog of xoxide101/craft-fonts at a pinned commit
@@ -1012,6 +1124,9 @@ saved in the project file.
     test/langs.test.js      5 tests for js/langs.js
     test/classify.test.js   8 tests for js/classify.js (categories, advances, names)
     test/scripts.test.js    8 tests for js/scripts.js (scripts, letter sets, coverage, textStats, match)
+    test/backup.test.js     6 tests for js/backup.js
+    test/preflight.test.js  6 tests for js/preflight.js
+    test/sourcecopy.test.js 6 tests for js/sourcecopy.js
     test/view.test.js       7 tests for js/view.js (zoom, pan, layout)
     AGENTS.md               notes for coding agents (layout, rules, checks, ship)
     docs/SPEC.md            product spec and the short plan
@@ -1061,6 +1176,10 @@ the package's own decoder, and the bundle's decoder (`dec/*`,
   language) stays in memory. Build 14 adds no key: the preview presets and
   the Scripts rows are computed from the project, and `charmap.picked` (the
   clicked character whose details show in `#cm-info`) stays in memory.
+- `fontcraft.backups.v1` — project backups (Build 15): array of `{ id, at,
+  family, style, glyphs, chars, size, text }`, newest first, at most 3.
+  `loadBackups` reads it at start and every change writes it back; the
+  preflight report and the source copy plan stay in memory.
 - IndexedDB database `fontcraft`, object store `sources` — `key → Uint8Array`
   of each imported font (key = content hash from `Sfnt.keyFor`, about 20–25
   MB for the CFF CJK font, 4–8 MB for the Japanese fonts).
@@ -1139,6 +1258,8 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `6afd933` | Build 13 row and the Build 13 checks added to the build history |
 | 14 | `66190d8` | Typestash library tools from Typestash (github.com/jatinkrmalik/typestash): preview presets with a Script list (`js/scripts.js`), Scripts coverage in Languages, glyph details in the character map; `build.json` revision 15, build 14. Tests 200 |
 | docs | `d782338` | Build 14 row and the Build 14 checks added to the build history |
+| 15 | `PENDING` | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties, and Copy characters from the source font (all or the Latin range, replace option, one undo step) |
+| docs | `PENDING` | Build 15 row and the Build 15 checks added to the build history |
 
 ## Docs index
 
@@ -1178,18 +1299,22 @@ root git is a different repo: never stage or commit FontCraft there.
    whole script at once, a compare of more than two fonts (the project, its
    source and saved library entries) and metric bars (x-height, width) in
    Compare.
-7. **Element tools, next steps:** a live preview in the Transform dialog,
+7. **FontWizard tools, next steps:** a backup of the source font bytes or a
+   full project file export in the Backups dialog, a compare of a backup
+   and the current project, copying more ranges (Greek, Cyrillic) and a
+   check for characters without outlines.
+8. **Element tools, next steps:** a live preview in the Transform dialog,
    Add extrema and Cleanup glyph over all outlined glyphs in one press, a
    problem row in Validate that picks the problem points on the canvas, and
    a way to pick the glyph to transform from inside the dialog (it is modal
    today, so pick the glyph first). Hinting and OpenType layout tables (GSUB)
    are much larger jobs and stay out for now.
-8. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
+9. **Spacing dialog polish:** sample presets (AV, HO, www), zoom in the
    strip, wheel nudge, undo/redo buttons inside the dialog.
-9. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
+10. **Auto-spacing ideas:** a per-class bearing (caps, lowercase, round vs
    straight), a "fit to the source bearings" variant, and kerning hints for
    common pairs.
-10. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
+11. **Later:** writing CFF/`.otf` (if needed); reading `.ttc`; a cache-size
    readout and cleanup for the `sources` store; moving `craft-fonts` to a
    newer commit (edit `js/craft-fonts.js` and the catalog test); storing
    picture guides in the project file if users ask for it; colour tracing
@@ -1198,7 +1323,7 @@ root git is a different repo: never stage or commit FontCraft there.
 ## First steps for a new session
 
 1. Read this page, then `README.md` and `docs/SPEC.md` as needed.
-2. Run `npm test` in `apps/fontcraft` to see the starting state (200 tests).
+2. Run `npm test` in `apps/fontcraft` to see the starting state (218 tests).
    `AGENTS.md` has the short version of these notes.
 3. Keep the repo root as the live site: `index.html` stays at the root.
 4. Keep `build.json`, `VERSION` and the `?v=` marks in step.

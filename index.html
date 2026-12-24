@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=14">
+<link rel="stylesheet" href="css/fontcraft.css?v=15">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
     <div class="top-actions">
       <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">Commands <kbd>Ctrl K</kbd></button>
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 15</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 16</span></span>
     </div>
   </header>
 
@@ -203,6 +203,7 @@
         <h3>Source font</h3>
         <p class="source-line" id="insp-source">Drawn in FontCraft.</p>
         <p class="hint" id="source-hint"></p>
+        <button class="btn" type="button" id="copy-source-btn" hidden title="Copy glyphs from the source font into this project (FontWizard glyph transplant)">Copy characters from the source…</button>
       </section>
       <p class="hint">Autosave keeps this font in this browser. <b>Save</b> writes a <code>.fontcraft.json</code> file. <b>TTF</b> writes a TrueType font and checks that the browser loads it. The plan is in <code>docs/SPEC.md</code>.</p>
     </aside>
@@ -217,7 +218,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 14</span>
+    <span id="status-build">Build 15</span>
   </footer>
 </div>
 
@@ -257,8 +258,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, and filters the character map by language. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 14</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, and filters the character map by language. Like Typestash, it has <b>preview presets</b> with script samples, a <b>Scripts</b> coverage list, and glyph details in the character map. Like FontWizard, it keeps <b>Backups</b> of the project, runs preflight <b>Checks</b> before export, and copies characters from the source font into the project. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 15</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -547,7 +548,40 @@
       <table class="prop-table" id="prop-source"><tbody></tbody></table>
     </section>
   </div>
+  <section class="prop-sec prop-checks-sec">
+    <h3>Checks</h3>
+    <p class="hint">Like the checks of FontWizard before it changes the system fonts: facts that help before export. Nothing here blocks a save.</p>
+    <table class="prop-table prop-checks" id="prop-checks"><tbody></tbody></table>
+    <p class="hint prop-checks-summary" id="prop-checks-summary" role="status"></p>
+  </section>
   <menu><button class="btn" type="button" id="properties-close">Close</button></menu>
+</dialog>
+
+<dialog class="dialog" id="backups-dialog" aria-labelledby="backups-title">
+  <h2 id="backups-title">Backups</h2>
+  <p class="hint">A backup keeps a copy of this project in this browser, like the backup and restore of FontWizard. Up to 3 backups stay here; a new one drops the oldest. Restore puts a backup back as one Undo step (Ctrl+Z brings the current project back). Backups stay in this browser only.</p>
+  <div class="bk-list" id="backup-list" role="list"></div>
+  <p class="hint bk-note" id="backup-note" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="backup-now" title="Save a backup of this project in this browser">Back up now</button>
+    <button class="btn" type="button" id="backup-close">Close</button>
+  </menu>
+</dialog>
+
+<dialog class="dialog" id="sourcecopy-dialog" aria-labelledby="sourcecopy-title">
+  <h2 id="sourcecopy-title">Copy characters from the source</h2>
+  <p class="hint">Copies glyphs from the source font into this project, like the glyph transplant of FontWizard: the copied characters become project glyphs and stay when the source is no longer connected. One Undo step.</p>
+  <div class="sc-opts">
+    <label class="check"><input type="radio" name="sc-mode" id="sc-mode-all" value="all" checked><span>All characters of the source font</span></label>
+    <label class="check"><input type="radio" name="sc-mode" id="sc-mode-latin" value="latin"><span>Latin range only (U+0020–U+2E7F, the Latin set of FontWizard)</span></label>
+    <label class="check"><input type="checkbox" id="sc-replace"><span>Replace characters that are already in this project</span></label>
+  </div>
+  <p class="hint sc-plan" id="sc-plan" role="status"></p>
+  <p class="hint sc-note" id="sc-note" role="status"></p>
+  <menu>
+    <button class="btn" type="button" id="sc-copy">Copy characters</button>
+    <button class="btn" type="button" id="sc-close">Close</button>
+  </menu>
 </dialog>
 
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,.woff,.woff2,application/json,font/ttf,font/otf,font/woff,font/woff2" hidden>
@@ -577,6 +611,9 @@
 <script src="js/style.js?v=12"></script>
 <script src="js/classify.js?v=13"></script>
 <script src="js/scripts.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/backup.js?v=15"></script>
+<script src="js/preflight.js?v=15"></script>
+<script src="js/sourcecopy.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

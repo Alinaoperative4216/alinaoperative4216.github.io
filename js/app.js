@@ -50,6 +50,9 @@
   const Style = window.FontCraftStyle;
   const Classify = window.FontCraftClassify;
   const Scripts = window.FontCraftScripts;
+  const Backup = window.FontCraftBackup;
+  const Preflight = window.FontCraftPreflight;
+  const SourceCopy = window.FontCraftSourceCopy;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -141,6 +144,7 @@
   let cellMenuCp = null;
   let snapGuides = null; // { guideX, guideY } shown while a point snaps (this drag)
   let langPicked = 'en'; // picked language in the Languages dialog
+  let backups = []; // Build 15: saved project backups (fontcraft.backups.v1)
   // Build 12: command palette, specimen sheet and character map (ZFontManager studio tools).
   const palette = { shown: [], active: -1 }; // the filtered entries and the picked row
   const specimen = { face: null, family: '', loading: false, name: '', ready: false, note: '' };
@@ -399,6 +403,7 @@
         { label: 'New font', cmd: 'new', hint: 'Start a new blank font' },
         { label: 'Open…', keys: 'Ctrl+O', cmd: 'open', hint: 'Open a .fontcraft.json project or a .ttf, .otf, .woff or .woff2 font file' },
         { label: 'Save', keys: 'Ctrl+S', cmd: 'save', hint: 'Save the project as a .fontcraft.json file' },
+        { label: 'Backups\u2026', cmd: 'backups', hint: 'Save a copy of this project in this browser and restore it (FontWizard backup and restore)' },
         { sep: true },
         { label: 'Import font…', cmd: 'import-font', hint: 'Open a .ttf, .otf, .woff or .woff2 font for editing in vector mode' },
         { label: 'Import picture…', cmd: 'import-picture', hint: 'Load a picture as a guide for the picked character and trace it' },
@@ -577,6 +582,7 @@
       case 'new': newFont(); break;
       case 'open': $('open-file').click(); break;
       case 'save': saveFile(); break;
+      case 'backups': openBackups(); break;
       case 'import-font': $('font-file').click(); break;
       case 'import-picture': $('picture-file').click(); break;
       case 'craft-fonts': setTab('craft'); break;
@@ -4248,6 +4254,8 @@
     const link = state.font.source;
     const line = $('insp-source');
     const hint = $('source-hint');
+    const copyBtn = $('copy-source-btn');
+    if (copyBtn) copyBtn.hidden = !(src && link);
     if (src) {
       const fmt = src.outline === 'cff'
         ? 'OpenType CFF curves become quadratic vector nodes (within 0.25 unit).'
@@ -5081,7 +5089,248 @@
     } else {
       propRows($('prop-source'), [['Source', 'None: drawn in FontCraft']]);
     }
+    // Build 15: preflight checks, like the checks FontWizard runs before a change.
+    let outlinedChars = 0;
+    cps.forEach(function (cp) { if (glyphHasOutline(cp)) outlinedChars++; });
+    const preflight = Preflight.run(font, {
+      chars: cps.size,
+      outlined: outlinedChars,
+      projectGlyphs: glyphs.length,
+      limit: Model.LIMITS.glyphs,
+      source: state.source
+        ? { state: 'connected', file: (font.source && font.source.file) || '', glyphs: state.source.glyphCount }
+        : (font.source ? { state: 'off', file: font.source.file || '', glyphs: font.source.glyphs || 0 } : null)
+    });
+    renderPreflight(preflight);
     openDialog('properties-dialog');
+  }
+
+  // ---- backups, preflight checks and copying from the source (Build 15, FontWizard) ----
+
+  function renderPreflight(report) {
+    const host = $('prop-checks');
+    if (!host) return;
+    host.textContent = '';
+    const marks = { ok: '\u2713', note: '\u00b7', warn: '!' };
+    report.rows.forEach(function (row) {
+      const tr = document.createElement('tr');
+      tr.className = 'check-' + row.state;
+      tr.dataset.check = row.id;
+      const th = document.createElement('th');
+      th.scope = 'row';
+      const mark = document.createElement('span');
+      mark.className = 'check-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = marks[row.state] || '';
+      th.appendChild(mark);
+      th.appendChild(document.createTextNode(row.label));
+      const td = document.createElement('td');
+      td.textContent = row.text;
+      tr.appendChild(th);
+      tr.appendChild(td);
+      host.appendChild(tr);
+    });
+    const sum = $('prop-checks-summary');
+    if (sum) sum.textContent = report.summary;
+  }
+
+  function backupId(now) {
+    return 'b' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function loadBackups() {
+    try { backups = Backup.clean(localStorage.getItem(Backup.KEY)); } catch (err) { backups = []; }
+  }
+
+  function saveBackups() {
+    try { localStorage.setItem(Backup.KEY, JSON.stringify(backups)); return true; } catch (err) { return false; }
+  }
+
+  function backupWhen(at) {
+    const d = new Date(at);
+    if (isNaN(d.getTime())) return at;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear() + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function renderBackups() {
+    const list = $('backup-list');
+    if (!list) return;
+    list.textContent = '';
+    if (!backups.length) {
+      const empty = document.createElement('p');
+      empty.className = 'bk-empty';
+      empty.textContent = 'No backups yet. Press Back up now to keep a copy of this project here.';
+      list.appendChild(empty);
+      return;
+    }
+    backups.forEach(function (entry) {
+      const row = document.createElement('div');
+      row.className = 'bk-row';
+      row.setAttribute('role', 'listitem');
+      row.dataset.id = entry.id;
+      const main = document.createElement('div');
+      main.className = 'bk-main';
+      const label = document.createElement('span');
+      label.className = 'bk-label';
+      label.textContent = Backup.label(entry);
+      const meta = document.createElement('span');
+      meta.className = 'bk-meta';
+      meta.textContent = backupWhen(entry.at) + ' \u00b7 ' + entry.glyphs.toLocaleString('en-US') + ' glyphs \u00b7 ' + entry.chars.toLocaleString('en-US') + ' characters \u00b7 ' + entry.size.toLocaleString('en-US') + ' characters of JSON';
+      main.appendChild(label);
+      main.appendChild(meta);
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.className = 'btn bk-restore';
+      restore.textContent = 'Restore';
+      restore.title = 'Put this backup back as this project (one Undo step)';
+      restore.addEventListener('click', function () { restoreBackup(entry.id); });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn bk-delete';
+      del.textContent = 'Delete';
+      del.title = 'Remove this backup';
+      del.addEventListener('click', function () { deleteBackup(entry.id); });
+      row.appendChild(main);
+      row.appendChild(restore);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  function openBackups() {
+    renderBackups();
+    $('backup-note').textContent = '';
+    openDialog('backups-dialog');
+  }
+
+  function makeBackup() {
+    const text = Model.serializeFont(state.font);
+    const now = new Date();
+    const entry = Backup.create(text, {
+      family: state.font.family,
+      style: state.font.style,
+      glyphs: Object.keys(state.font.glyphs).length,
+      chars: fontCodepoints().size
+    }, now.toISOString(), backupId(now.getTime()));
+    const next = Backup.add(backups, entry);
+    if (!next.length) { $('backup-note').textContent = 'The backup could not be made.'; return; }
+    const old = backups;
+    backups = next;
+    if (!saveBackups()) {
+      backups = old;
+      $('backup-note').textContent = 'The backup could not be saved: browser storage is full or off.';
+      return;
+    }
+    renderBackups();
+    const note = 'Backed up ' + Backup.label(entry) + ' (' + entry.glyphs.toLocaleString('en-US') + ' glyphs). ' + backups.length + ' of ' + Backup.MAX + ' backups kept.';
+    $('backup-note').textContent = note;
+    flash(note);
+  }
+
+  function deleteBackup(id) {
+    backups = Backup.remove(backups, id);
+    saveBackups();
+    renderBackups();
+    $('backup-note').textContent = backups.length
+      ? 'Deleted the backup. ' + backups.length + ' of ' + Backup.MAX + ' backups kept.'
+      : 'Deleted the backup. No backups left.';
+  }
+
+  function restoreBackup(id) {
+    const entry = backups.find(function (e) { return e.id === id; });
+    if (!entry) return;
+    const font = Model.parseFont(entry.text);
+    if (!font) { $('backup-note').textContent = 'This backup could not be read; the project is unchanged.'; return; }
+    const prevSource = state.font.source ? state.font.source.key : '';
+    const nextSource = font.source ? font.source.key : '';
+    mutate(function () {
+      state.font = font;
+      state.working = {};
+      state.srcCps = null;
+      if (nextSource !== prevSource) state.source = null;
+      clearEditState();
+      ensurePicked();
+    });
+    afterChange();
+    renderBackups();
+    const note = 'Restored the backup of ' + Backup.label(entry) + '. Ctrl+Z brings the project back.';
+    $('backup-note').textContent = note;
+    flash(note);
+    if (nextSource && !state.source) restoreSource(true);
+  }
+
+  function sourceCopyPlan() {
+    const replace = !!($('sc-replace') && $('sc-replace').checked);
+    const mode = $('sc-mode-latin') && $('sc-mode-latin').checked ? 'latin' : 'all';
+    const existing = new Set();
+    Object.keys(state.font.glyphs).forEach(function (name) {
+      const g = state.font.glyphs[name];
+      if (g && Number.isInteger(g.cp)) existing.add(g.cp);
+    });
+    const cps = sourceCodepoints();
+    const free = Math.max(0, Model.LIMITS.glyphs - Object.keys(state.font.glyphs).length);
+    const base = SourceCopy.plan(cps, existing, { mode: mode, replace: false });
+    const limit = free + (replace ? base.skipped : 0);
+    return { plan: SourceCopy.plan(cps, existing, { mode: mode, replace: replace, limit: limit }), free: free };
+  }
+
+  function renderSourceCopy() {
+    const planEl = $('sc-plan');
+    const copyBtn = $('sc-copy');
+    if (!planEl || !copyBtn) return;
+    if (!state.source) {
+      planEl.textContent = 'The source font is not connected. Import the font file again to copy its characters.';
+      copyBtn.disabled = true;
+      copyBtn.textContent = 'Copy characters';
+      return;
+    }
+    const made = sourceCopyPlan();
+    const plan = made.plan;
+    const freeNote = 'Free glyph slots in this project: ' + made.free + ' of ' + Model.LIMITS.glyphs + '.';
+    planEl.textContent = SourceCopy.describe(plan) + ' ' + freeNote;
+    copyBtn.disabled = !plan.copy.length;
+    copyBtn.textContent = plan.copy.length
+      ? 'Copy ' + plan.copy.length.toLocaleString('en-US') + (plan.copy.length === 1 ? ' character' : ' characters')
+      : 'Nothing to copy';
+  }
+
+  function openSourceCopy() {
+    if (!state.source) { flash('No source font is connected. Import the font file again to copy its characters.'); return; }
+    $('sc-note').textContent = '';
+    renderSourceCopy();
+    openDialog('sourcecopy-dialog');
+  }
+
+  function copyFromSource() {
+    if (!state.source) return;
+    const made = sourceCopyPlan();
+    const plan = made.plan;
+    if (!plan.copy.length) {
+      $('sc-note').textContent = 'Nothing to copy: ' + SourceCopy.describe(plan);
+      return;
+    }
+    const source = state.source;
+    let copied = 0;
+    mutate(function () {
+      plan.copy.forEach(function (cp) {
+        const gid = source.gidForCp(cp);
+        if (!gid) return;
+        const g = Model.createGlyph(cp, source.advance(gid));
+        g.contours = source.contours(gid);
+        state.font.glyphs[Model.glyphName(cp)] = g;
+        copied++;
+      });
+      state.working = {};
+    });
+    afterChange();
+    renderSourceCopy();
+    let note = 'Copied ' + copied.toLocaleString('en-US') + ' ' + (copied === 1 ? 'character' : 'characters') + ' from the source font into this project.';
+    if (plan.full) note += ' The project is full (' + Model.LIMITS.glyphs + ' glyphs); ' + plan.extra.toLocaleString('en-US') + ' ' + (plan.extra === 1 ? 'character stays' : 'characters stay') + ' in the source font.';
+    if (plan.skipped) note += ' ' + plan.skipped.toLocaleString('en-US') + ' already in this project ' + (plan.skipped === 1 ? 'was' : 'were') + ' skipped.';
+    $('sc-note').textContent = note;
+    flash(note);
   }
 
   // ---- build number ----
@@ -5233,6 +5482,15 @@
   });
   // Build 13: font properties dialog.
   $('properties-close').addEventListener('click', function () { $('properties-dialog').close(); });
+  // Build 15: backups and copying characters from the source (FontWizard).
+  $('backup-now').addEventListener('click', makeBackup);
+  $('backup-close').addEventListener('click', function () { $('backups-dialog').close(); });
+  $('copy-source-btn').addEventListener('click', openSourceCopy);
+  $('sc-close').addEventListener('click', function () { $('sourcecopy-dialog').close(); });
+  $('sc-copy').addEventListener('click', copyFromSource);
+  ['sc-mode-all', 'sc-mode-latin', 'sc-replace'].forEach(function (id) {
+    $(id).addEventListener('change', function () { $('sc-note').textContent = ''; renderSourceCopy(); });
+  });
   $('val-list').addEventListener('click', function (e) {
     const btn = e.target && e.target.closest ? e.target.closest('.val-fix') : null;
     if (!btn || btn.disabled) return;
@@ -5636,6 +5894,7 @@
   buildMenubar();
   const hadSaved = loadSaved();
   loadLibraryPrefs();
+  loadBackups();
   loadTheme();
   $('cell-size').value = String(state.gridCols);
   setTab(state.tab);

@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 14 (Typestash library tools: preview presets with script samples, Scripts coverage, glyph details in the character map), Build 13 (font manager utility tools from Font Manager) and Build 12 (font manager studio tools from ZFontManager), December 23, 2026.
+Status: concept v1.0, Build 15 (font set tools from FontWizard: project backups, preflight checks, copying characters from the source font), Build 14 (Typestash library tools: preview presets with script samples, Scripts coverage, glyph details in the character map), Build 13 (font manager utility tools from Font Manager) and Build 12 (font manager studio tools from ZFontManager), December 24, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -252,6 +252,30 @@ downloads and family zips, the duplicates and issues page, its twelve
 themes, the welcome tour, the surprise button, phone layouts and its
 settings page.
 
+From **FontWizard** — the user gave `github.com/karnyadavdev/FontWizard` on
+Dec 24, 2026. FontWizard is a Windows desktop app (Python and Qt; MIT; about
+version 6.0.0) that changes the system fonts of Windows 10 and 11 (registry
+entries and WinSxS) to show a new font in the Start menu, title bars and
+other apps, with a backup of the original files and a preflight check before
+it changes anything. Build 15 takes the three parts that fit an offline
+browser editor, as fresh JavaScript (`js/backup.js`, `js/preflight.js`,
+`js/sourcecopy.js`, `js/app.js`; no code copied):
+
+- **Backups** — File › Backups… keeps up to three copies of the project in
+  this browser; Restore puts one back as one undo step, Delete removes one.
+- **Preflight checks** — the Checks section of Font properties: Names,
+  Designer and licence, Outlines, Kerning, Source font and Project size,
+  each ok, note or warning, with a summary line. Nothing blocks a save.
+- **Copy characters from the source** — the Source font block copies the
+  glyphs of the source font into the project: all characters or the Latin
+  range U+0020–U+2E7F of FontWizard, with an option to replace characters
+  already in the project, one undo step.
+
+Not taken from FontWizard in Build 15: changes to the system fonts of
+Windows (registry, WinSxS, admin rights, restart), the style-slot weight
+cards and identity transplant, the Local Fonts folder, the Fetch Fonts cloud
+catalog, and the Apply Changes / Restore Original Fonts of the system fonts.
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -469,6 +493,42 @@ canvas follows the accent (`theme()`).
   yet`, or `… · in the source font only (not in this project yet)`; a
   language filter keeps a pick that is still listed and clears it when it
   is not.
+- **Font set tools (Build 15, from FontWizard):** `js/backup.js`
+  (`FontCraftBackup`): `KEY` `fontcraft.backups.v1`, `MAX` 3, `create`,
+  `clean`, `add`, `remove`, `label`. File › Backups… opens
+  `#backups-dialog`: **Back up now** (`#backup-now`) saves the project text
+  as a backup (`{ id, at, family, style, glyphs, chars, size, text }`, at
+  most 3, newest first, a fourth drops the oldest), a row per backup in
+  `#backup-list` (`.bk-row` with `Family · Style`, date and time, glyph and
+  character counts and JSON size, **Restore** and **Delete**), and a note
+  `#backup-note`. **Restore** replaces `state.font` inside `mutate` (one
+  undo step; `Ctrl+Z` brings the current project back) and reconnects the
+  source font from IndexedDB when its link changed. `js/preflight.js`
+  (`FontCraftPreflight`): `GLYPH_LIMIT` 1024 and `run(font, ctx)` →
+  `{ rows, counts, summary }`; the **Checks** section of `#properties-dialog`
+  (`#prop-checks`, `#prop-checks-summary`) shows six rows — Names, Designer
+  and licence, Outlines, Kerning, Source font, Project size — with state
+  ok (`✓`), note (`·`) or warn (`!`) and a summary line such as
+  `Preflight: 6 ok. All checks pass. Ready to export.` or `Preflight: 2 ok,
+  2 notes, 2 warnings. Fix the warnings before export.` Nothing blocks a
+  save. `js/sourcecopy.js` (`FontCraftSourceCopy`): `LATIN_START` 0x20,
+  `LATIN_END` 0x2E80, `inLatin`, `plan`, `describe`. The Source font block
+  shows `#copy-source-btn` (**Copy characters from the source…**) only
+  when a source font is connected and linked; `#sourcecopy-dialog` offers
+  **All characters** (`#sc-mode-all`) and **Latin range only**
+  (`#sc-mode-latin`, U+0020–U+2E7F, the Latin set of FontWizard, Cyrillic
+  and Greek below U+2E80 inside), **Replace characters that are already in
+  this project** (`#sc-replace`, off by default), the plan line `#sc-plan`
+  (`161 characters will be copied. Free glyph slots in this project: 1023
+  of 1024.`, `159 characters will be copied (2 outside the Latin set).`,
+  `Nothing to copy (161 already in this project).`) and `#sc-copy`, which
+  copies the planned characters as project glyphs (advance and contours
+  from the source) in one undo step. Free slots are `Model.LIMITS.glyphs`
+  minus the project glyphs; Replace adds back the characters already in the
+  project. Not from FontWizard: changes to the system fonts of Windows
+  (registry, WinSxS, admin rights, restart), the style-slot weight cards,
+  the Local Fonts folder, the Fetch Fonts cloud catalog and identity
+  transplant.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -598,6 +658,13 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     how much of the sample the font has; twelve scripts with counts, bars
     and Complete / Partial / None in the Languages dialog; a click in the
     character map copies the character and shows its glyph details.
+31. ✓ **Project backups, preflight checks and copying characters from the
+    source (Build 15, from FontWizard):** File › Backups… keeps up to three
+    copies of the project in this browser, restores one as a single undo
+    step and deletes one; the Checks section of Font properties lists six
+    checks with ok / note / warn states and a summary; the Source font
+    block copies the source glyphs into the project (all or the Latin range
+    U+0020–U+2E7F, with a replace option) in one undo step.
 
 ## 6. Export
 
@@ -668,7 +735,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **11** | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
 | **12** | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
 | **13** | Font manager utility tools from Font Manager (`FontManager/font-manager`): automatic Categories (Weight, Width, Slant, Spacing) in the inspector, read-only Font properties dialog (project, categories, source font), character map language filter (22 languages with have / total counts) | A test project passes the Categories, Properties and character map language checks in the VM; the page still opens offline; 192 tests pass |
-| **14** (this build) | Typestash library tools from Typestash (`jatinkrmalik/typestash`): preview presets (Pangram, Alphabet, Numbers, Punctuation) with a Script list and a have / total note, the Scripts coverage list in the Languages dialog (12 writing systems, Complete / Partial / None), glyph details in the character map | A test project passes the preview preset, Scripts and glyph detail checks in the VM; the page still opens offline; 200 tests pass |
+| **14** | Typestash library tools from Typestash (`jatinkrmalik/typestash`): preview presets (Pangram, Alphabet, Numbers, Punctuation) with a Script list and a have / total note, the Scripts coverage list in the Languages dialog (12 writing systems, Complete / Partial / None), glyph details in the character map | A test project passes the preview preset, Scripts and glyph detail checks in the VM; the page still opens offline; 200 tests pass |
+| **15** (this build) | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties (Names, Designer and licence, Outlines, Kerning, Source font, Project size, with a summary), and Copy characters from the source font (all or the Latin range U+0020–U+2E7F, replace option, one undo step) | A test project and a source TTF pass the backup, preflight and source copy checks in the VM; the page still opens offline; 218 tests pass |
 
 ## 9. Open questions
 
