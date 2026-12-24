@@ -5154,6 +5154,10 @@
     return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear() + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
+  function countWords(n, one, many) {
+    return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many);
+  }
+
   function renderBackups() {
     const list = $('backup-list');
     if (!list) return;
@@ -5177,7 +5181,7 @@
       label.textContent = Backup.label(entry);
       const meta = document.createElement('span');
       meta.className = 'bk-meta';
-      meta.textContent = backupWhen(entry.at) + ' \u00b7 ' + entry.glyphs.toLocaleString('en-US') + ' glyphs \u00b7 ' + entry.chars.toLocaleString('en-US') + ' characters \u00b7 ' + entry.size.toLocaleString('en-US') + ' characters of JSON';
+      meta.textContent = backupWhen(entry.at) + ' \u00b7 ' + countWords(entry.glyphs, 'glyph', 'glyphs') + ' \u00b7 ' + countWords(entry.chars, 'character', 'characters') + ' \u00b7 ' + entry.size.toLocaleString('en-US') + ' characters of JSON';
       main.appendChild(label);
       main.appendChild(meta);
       const restore = document.createElement('button');
@@ -5224,7 +5228,7 @@
       return;
     }
     renderBackups();
-    const note = 'Backed up ' + Backup.label(entry) + ' (' + entry.glyphs.toLocaleString('en-US') + ' glyphs). ' + backups.length + ' of ' + Backup.MAX + ' backups kept.';
+    const note = 'Backed up ' + Backup.label(entry) + ' (' + countWords(entry.glyphs, 'glyph', 'glyphs') + '). ' + backups.length + ' of ' + Backup.MAX + ' backups kept.';
     $('backup-note').textContent = note;
     flash(note);
   }
