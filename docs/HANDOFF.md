@@ -1260,6 +1260,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `d782338` | Build 14 row and the Build 14 checks added to the build history |
 | 15 | `2021c90` | Font set tools from FontWizard (`karnyadavdev/FontWizard`): project Backups (3 kept in this browser, restore as one undo step, delete), preflight Checks in Font properties, and Copy characters from the source font (all or the Latin range, replace option, one undo step) |
 | docs | `79579cf` | Build 15 row and the Build 15 checks added to the build history |
+| docs | `eccde3f` | Build 15 fix: the Backups row and note use the singular "1 glyph" and "1 character" |
 
 ## Docs index
 
