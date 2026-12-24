@@ -1,6 +1,6 @@
 # FontCraft — product spec and short plan
 
-Status: concept v1.0, Build 12 (font manager studio tools from ZFontManager: command palette, specimen sheet PNG export, character map, accent colour and interface font) and Build 11 (Shift-style studio tools), December 23, 2026.
+Status: concept v1.0, Build 13 (font manager utility tools from Font Manager: font categories, Font properties dialog, character map language filter), Build 12 (font manager studio tools from ZFontManager) and Build 11 (Shift-style studio tools), December 23, 2026.
 
 This is the short plan for an offline browser font studio. FontCraft is a font
 tool and a creation tool: you draw a typeface or open an existing `.ttf`/`.otf`
@@ -196,6 +196,33 @@ notes and multi-font compare (a browser page cannot install fonts or read
 folders), interface languages, sounds, motion and scale settings, and the
 trash and backup.
 
+From **Font Manager** — the user gave `github.com/FontManager/font-manager`
+on Dec 23, 2026. Font Manager is a GTK desktop font manager (C and Vala;
+GPL-3.0; site `fontmanager.github.io`; about version 0.9.6): a font preview
+and compare window (gnome-specimen style), activation of font families, a
+Google Fonts catalog, font directories and substitutions, user collections,
+an integrated character map with a Language Support list (the orthographies
+of the font filter the map), automatic **Categories** of each font from its
+properties (family kind, width, weight, slant, spacing, licence, vendor,
+file type) and a Properties tab with the embedded metadata. Build 13 takes
+the three parts that fit an offline browser editor, as fresh JavaScript
+(`js/classify.js`, `js/app.js`; no code copied):
+
+- **Categories** — Weight and Slant from the style name; Width (Condensed,
+  Normal, Expanded) and Spacing (Monospace, Proportional) from the advances
+  of the outlined characters; shown in the inspector with a note that says
+  where the values come from.
+- **Font properties** — a read-only dialog with three tables: this project,
+  the categories and the source font (the metadata of an imported font).
+- **Character map language filter** — a Language list (All characters and
+  the 22 languages of FontCraft) that shows only the characters of that
+  language, with how many the font has and which are missing.
+
+Not taken from Font Manager in Build 13: installing, activating or removing
+fonts on the computer, watched folders, the Google Fonts catalog, font
+directories and substitutions, desktop settings, user collections, sounds,
+and its preview and compare windows (FontCraft has its own Preview dialog).
+
 ## 3. What a font project holds
 
 One project is one font. The model lives in `js/model.js`.
@@ -364,6 +391,31 @@ source font in the project font, 16–96 px (slider), 240 at a time with
 `fontcraft.appearance.v1`; the overrides are inline CSS variables on
 `<html>` (`--accent`, `--accent-ink`, `--accent-soft`, `--font-ui`) and the
 canvas follows the accent (`theme()`).
+- **Font manager utility tools (Build 13, from Font Manager):**
+  `#categories-block` in the inspector (after the Font block, before the
+  Source font block) shows **Weight**, **Width**, **Slant** and **Spacing**
+  with a note; `js/classify.js` (`FontCraftClassify`) computes them —
+  `weightOf` and `slantOf` from the style name, `advanceStats`, `widthOf`
+  and `spacingOf` from the outlined characters (mean advance ÷ units per em:
+  below 0.48 Condensed, above 0.78 Expanded, else Normal; advance range of
+  at most 1 unit Monospace; Unknown with fewer than 2 outlined characters).
+  **View › Font properties…** (`#properties-dialog`, command `properties`)
+  opens a read-only dialog: **This project** (names from `Classify.names`,
+  designer, licence, metrics, glyphs and characters, outlined characters /
+  outlines / points, kerning pairs, project size), **Categories** (the four
+  categories, mean advance, advance range, outlined characters) and
+  **Source font** (`None: drawn in FontCraft`, not connected, or the
+  imported font: family, style, full name, PostScript name, version,
+  designer, licence, outlines, glyphs and characters, units per em, file
+  size, tables). The character map gains **Language** (`#cm-lang`):
+  `All characters` and the 22 languages of `Langs.LANGUAGES`; a language
+  lists only `Langs.chars(lang)` in code point order, with a count such as
+  `English: 52 of 52 characters in this font. Complete. Click one to copy
+  it.`, `Spanish: 66 of 68 characters in this font. 2 missing. Click one to
+  copy it.` or `Russian: 0 of 66 characters in this font. No characters of
+  Russian are in this font yet.`, and the status line `Filtered to
+  English (52 characters), like the Language Support list of Font Manager.`;
+  a change of language starts **Show more** again at 240 cells.
 - **Start screen (Build 7):** opens on the first visit (no saved project in
   this browser) and from File › Start screen…. Cards for a **blank font** and
   the starter sets **Caps first** (A–Z + space), **Lowercase** (a–z + space)
@@ -482,6 +534,12 @@ Built in Builds 2–10 (marked ✓); the rest come in later builds.
     theme with disabled commands skipped; a specimen sheet PNG (`Export
     specimen…`); a character map drawn in the font with click-to-copy and a
     size slider; an accent colour and interface font on top of the theme.
+29. ✓ **Font categories, Font properties dialog and character map language
+    filter (Build 13, from Font Manager):** the inspector shows Weight,
+    Width, Slant and Spacing with a note; View › Font properties… shows the
+    project, the categories and the source font metadata; the character map
+    filters by the 22 languages of FontCraft and counts the characters the
+    font has and misses.
 
 ## 6. Export
 
@@ -550,7 +608,8 @@ glyphs are not in the font are skipped. No table when there are no pairs.
 | **9** | Font and emoji library from the FontCraft app for Android (RipperHybrid/FontCraft): FontLib fonts and emoji packs with previews, import and download with progress and cancel, mirrors, a custom library URL, a local file pick | The library dialog lists the 45 FontLib fonts and 12 emoji packs with previews; Import opens a font in the studio; a download shows progress and stops on Cancel; a custom URL and the Auto fallback both load |
 | **10** | Element tools from FontForge: Transform (scale, rotate, skew, move; picked glyph or all; origin or centre; advance scaling), Add extrema, Cleanup glyph, Correct direction, Validate font with Fix and Fix all | A test project with a missing extreme, a repeated point with the wrong direction and a bowtie lists the right problems; Add extrema adds the top point and keeps the shape; Fix and Fix all clear the fixable problems, one undo step each; Transform gives the stated coordinates and advance width; the dialogs fit at 600×900 |
 | **11** | Shift-style studio tools from Shift: Snap to metrics and points with guides, Handle block (angle and length), Outlines list with direction and Reverse, Copy / Paste outline, Languages coverage with Generate, Appearance themes (System, Light, Dark, Solarized Light, Dracula, Nord, Gruvbox, One Dark) | A test project passes the snap, handle, outline, clipboard, language and theme checks in the VM; the page still opens offline; 168 tests pass |
-| **12** (this build) | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
+| **12** | Font manager studio tools from ZFontManager (`TheHolyOneZ/ZFontManager`): command palette (`Ctrl+K`, ranked filter, disabled commands skipped), specimen sheet PNG export (alphabet, sizes, sample text, facts), character map in the project font with click-to-copy and a size slider, accent colour and interface font on top of the theme | A test project passes the palette, specimen PNG, character map and appearance checks in the VM; the page still opens offline; 184 tests pass |
+| **13** (this build) | Font manager utility tools from Font Manager (`FontManager/font-manager`): automatic Categories (Weight, Width, Slant, Spacing) in the inspector, read-only Font properties dialog (project, categories, source font), character map language filter (22 languages with have / total counts) | A test project passes the Categories, Properties and character map language checks in the VM; the page still opens offline; 192 tests pass |
 
 ## 9. Open questions
 

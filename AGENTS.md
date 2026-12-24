@@ -14,7 +14,9 @@ Languages, Appearance themes) live in `js/snap.js`, `js/langs.js`,
 `js/curve.js` and `js/app.js`. The font manager studio tools (Build 12, from
 ZFontManager: command palette, specimen sheet PNG export, character map, and
 accent colour and interface font) live in `js/palette.js`, `js/specimen.js`,
-`js/style.js` and `js/app.js`.
+`js/style.js` and `js/app.js`. The font manager utility tools (Build 13,
+from Font Manager: font categories, Font properties dialog, character map
+language filter) live in `js/classify.js` and `js/app.js`.
 This file is the short guide for an agent that changes code here. Read
 [docs/HANDOFF.md](docs/HANDOFF.md) first for the state and history. The
 product spec is [docs/SPEC.md](docs/SPEC.md); the module API is
@@ -57,7 +59,7 @@ from the root. There is no build step — plain HTML, CSS and classic JavaScript
 
     for f in js/model.js js/sfnt.js js/ttf.js js/vector.js js/curve.js js/trace.js \
              js/craft-fonts.js js/fontlib.js js/clean.js js/snap.js js/langs.js \
-             js/palette.js js/specimen.js js/style.js \
+             js/palette.js js/specimen.js js/style.js js/classify.js \
              js/view.js js/woff.js \
              js/spacing.js js/zip.js js/starter.js js/send.js js/app.js; do node --check "$f"; done
     npm test

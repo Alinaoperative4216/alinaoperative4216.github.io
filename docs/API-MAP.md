@@ -1,6 +1,6 @@
 # FontCraft — API map
 
-Last update: December 23, 2026 (Build 12).
+Last update: December 23, 2026 (Build 13).
 
 FontCraft keeps the font project in one plain object and loads its scripts as
 classic UMD-style files: in the browser each sets a `window.FontCraft*`
@@ -26,6 +26,7 @@ global; in Node `require('./js/…')` returns the same API.
 | `js/clean.js` | `window.FontCraftClean` | `require('./js/clean.js')` |
 | `js/snap.js` | `window.FontCraftSnap` | `require('./js/snap.js')` |
 | `js/langs.js` | `window.FontCraftLangs` | `require('./js/langs.js')` |
+| `js/classify.js` | `window.FontCraftClassify` | `require('./js/classify.js')` |
 | `js/palette.js` | `window.FontCraftPalette` | `require('./js/palette.js')` |
 | `js/specimen.js` | `window.FontCraftSpecimen` | `require('./js/specimen.js')` |
 | `js/style.js` | `window.FontCraftStyle` | `require('./js/style.js')` |
@@ -34,7 +35,8 @@ global; in Node `require('./js/…')` returns the same API.
 
 Script order in `index.html`: model, sfnt, ttf, vendor/craft-polyclip, vector,
 curve, trace, craft-fonts, view, vendor/brotli-encode, woff, spacing, zip,
-starter, send, fontlib, clean, snap, langs, palette, specimen, style, app.
+starter, send, fontlib, clean, snap, langs, palette, specimen, style,
+classify, app.
 
 ## `js/model.js`
 
@@ -554,6 +556,38 @@ Language coverage (Build 11, from Shift's Languages section). Browser global
   an array or Set of code points; `have` and `missing` are sorted code point
   lists; `list` is `[{ cp, have }]` in code point order.
 
+## `js/classify.js`
+
+Font categories and names (Build 13, from Font Manager's Categories and
+Properties). Browser global `window.FontCraftClassify`; Node
+`require('./js/classify.js')`.
+
+- `CONDENSED` 0.48, `EXPANDED` 0.78: ratio limits for Width (mean advance ÷
+  units per em).
+- `WEIGHT_NAMES`: the weight name for each value `100`…`900` (`Thin` … `Black`).
+- `weightOf(style)` → `{ name, value }`. Words in the style name come first
+  (`thin`/`hairline` 100, `extralight` 200, `light` 300, `regular` 400,
+  `medium` 500, `semibold`/`demibold` 600, `bold` 700, `extrabold` 800,
+  `black`/`heavy` 900; longer words win, so `extralight` is not `light`),
+  then a number 100–900 (for example `700` or `w600`); otherwise Regular 400.
+- `slantOf(style)` → `'Italic'`, `'Oblique'` or `'Upright'`.
+- `advanceStats(font)` → `{ count, avgAdvance, minAdvance, maxAdvance, ratio }`
+  over the glyphs with an integer code point ≥ 33 (not `.notdef`, controls
+  or space), at least one non-empty contour and an advance > 0. `ratio` is
+  `avgAdvance / font.unitsPerEm`.
+- `spacingOf(font, stats?)` → `'Monospace'` when at least 2 outlined
+  characters have a range (`max − min`) of at most 1 unit, `'Proportional'`
+  otherwise, `'Unknown'` with fewer than 2 outlined characters.
+- `widthOf(font, stats?)` → `'Condensed'` when `ratio < CONDENSED`,
+  `'Expanded'` when `ratio > EXPANDED`, `'Normal'` otherwise; `'Unknown'`
+  with fewer than 2 outlined characters.
+- `classify(font)` → `{ weight, weightValue, width, slant, spacing, stats }`.
+- `names(font)` → `{ fullName, postScriptName }`. `fullName` is the family
+  plus the style unless the style is Regular (or has no letters);
+  `postScriptName` is `Family-Style` with letters, digits and dashes only
+  (the rest dropped, 63 characters at most); `Untitledfont-Regular` when
+  both parts are empty.
+
 ## `js/palette.js`
 
 Command palette rules (Build 12, from ZFontManager's command palette). Browser
@@ -642,7 +676,7 @@ Source font block explains how to reconnect. Picture guides (`state.guides`,
 keyed by codepoint) and the trace preview are kept for the session only and
 are not saved.
 
-`fontcraft.ui.v1` is unchanged by Builds 6–12: the spacing sample, mode and
+`fontcraft.ui.v1` is unchanged by Builds 6–13: the spacing sample, mode and
 open state, and the Send package stay in memory (`spacing`, `sendBuild` in
 `js/app.js`); the kerning pairs live in the project (`font.kerning`).
 Auto-spacing changes only the project (node positions and advances, one undo
@@ -666,4 +700,9 @@ map build a `FontFace` from the project with `TTF.buildTTF` (families
 `FontCraftSpecimen<N>` and `FontCraftCharMap<N>`, the shared counter
 `projectFace`), added to `document.fonts` and deleted when the dialog closes.
 The start screen opens when `fontcraft.project.v1` is missing on load and
-adds no key of its own.
+adds no key of its own. Build 13 adds no key: `updateCategories` recomputes
+the categories on each change, `openProperties` fills the three tables of
+`#properties-dialog` when it opens, and the character map state (`charmap`)
+gains `lang`, the picked language of `#cm-lang` (`''` = all characters).
+`renderCharmap` lists `Langs.chars(lang)` and counts with `Langs.coverage`
+(`have.length` of `total`, `missing.length` missing).

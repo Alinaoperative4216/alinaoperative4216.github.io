@@ -48,6 +48,7 @@
   const Palette = window.FontCraftPalette;
   const Specimen = window.FontCraftSpecimen;
   const Style = window.FontCraftStyle;
+  const Classify = window.FontCraftClassify;
   const Trace = window.FontCraftTrace;
   const Catalog = window.FontCraftCatalog;
   const View = window.FontCraftView;
@@ -142,7 +143,7 @@
   // Build 12: command palette, specimen sheet and character map (ZFontManager studio tools).
   const palette = { shown: [], active: -1 }; // the filtered entries and the picked row
   const specimen = { face: null, family: '', loading: false, name: '', ready: false, note: '' };
-  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, note: '' };
+  const charmap = { face: null, family: '', loading: false, shown: 240, size: 48, lang: '', note: '' };
   const CM_STEP = 240;
   const preview = {
     face: null, family: '', sourceFace: null, sourceFamily: '', key: '', counter: 0,
@@ -453,6 +454,7 @@
       items: [
         { label: 'Command palette…', keys: 'Ctrl+K', cmd: 'palette', hint: 'Type to find and run any command, tool or theme (ZFontManager command palette)' },
         { label: 'Character map…', cmd: 'charmap', hint: 'Every character in this font, drawn in the font; click to copy (ZFontManager Character map)' },
+        { label: 'Font properties…', cmd: 'properties', hint: 'Metadata of this font and its source font, with the automatic categories (Font Manager Properties)' },
         { sep: true },
         { label: 'Zoom in', keys: 'Ctrl++', cmd: 'zoom-in' },
         { label: 'Zoom out', keys: 'Ctrl+−', cmd: 'zoom-out' },
@@ -606,6 +608,7 @@
       case 'palette': openPalette(); break;
       case 'specimen': openSpecimen(); break;
       case 'charmap': openCharmap(); break;
+      case 'properties': openProperties(); break;
       case 'languages': openLanguages(); break;
       case 'appearance': openAppearance(); break;
       case 'zoom-in': zoomBy(1); break;
@@ -4254,6 +4257,7 @@
     $('insp-desc').textContent = String(font.descender);
     $('project-name').textContent = font.family;
     $('status-mid').textContent = (font.family || 'Untitled font') + ' · ' + font.style + ' · ' + font.unitsPerEm + ' upm';
+    updateCategories();
     updateSourceBlock();
     updateGlyphRows();
   }
@@ -4806,6 +4810,7 @@
     charmap.note = '';
     $('cm-size').value = String(charmap.size);
     $('cm-size-out').textContent = charmap.size + ' px';
+    $('cm-lang').value = charmap.lang || '';
     renderCharmap();
     openDialog('charmap-dialog');
     ensureCharmapFont();
@@ -4832,12 +4837,25 @@
   function renderCharmap() {
     const grid = $('cm-grid');
     if (!grid) return;
-    const list = charmapList();
+    const all = charmapList();
+    // Build 13: Language Support, after Font Manager's character map sidebar.
+    const lang = charmap.lang ? Langs.language(charmap.lang) : null;
+    const cov = lang ? Langs.coverage(all, lang) : null;
+    const want = lang ? new Set(Langs.chars(lang)) : null;
+    const list = want ? all.filter(function (cp) { return want.has(cp); }) : all;
     const count = $('cm-count');
     if (count) {
-      count.textContent = list.length
-        ? list.length.toLocaleString('en-US') + (list.length === 1 ? ' character' : ' characters') + ' in this font. Click one to copy it.'
-        : 'This font has no characters yet. Add characters in the Characters tab.';
+      if (lang) {
+        let text = lang.name + ': ' + cov.have.length.toLocaleString('en-US') + ' of ' + cov.total.toLocaleString('en-US') + ' characters in this font.';
+        if (!list.length) text += ' No characters of ' + lang.name + ' are in this font yet.';
+        else if (cov.missing.length) text += ' ' + cov.missing.length + ' missing. Click one to copy it.';
+        else text += ' Complete. Click one to copy it.';
+        count.textContent = text;
+      } else {
+        count.textContent = all.length
+          ? all.length.toLocaleString('en-US') + (all.length === 1 ? ' character' : ' characters') + ' in this font. Click one to copy it.'
+          : 'This font has no characters yet. Add characters in the Characters tab.';
+      }
     }
     grid.style.setProperty('--cm-size', charmap.size + 'px');
     grid.style.fontFamily = (charmap.family ? '"' + charmap.family + '", ' : '') + 'Georgia, "Times New Roman", serif';
@@ -4864,8 +4882,118 @@
       let text = 'Characters come from this project and its source font, drawn in the font.';
       if (charmap.loading) text = 'Preparing the font from this project\u2026';
       else if (charmap.note) text = charmap.note;
+      else if (lang) text = 'Filtered to ' + lang.name + ' (' + cov.total + ' characters), like the Language Support list of Font Manager.';
       status.textContent = text;
     }
+  }
+
+  // ---- font categories and properties (Build 13, Font Manager) ----
+
+  /* The Categories block of the inspector: Font Manager's automatic
+   * categories for this font (Weight, Width, Slant, Spacing), with the
+   * advance facts that Width and Spacing come from. */
+  function updateCategories() {
+    const note = $('cat-note');
+    if (!note) return;
+    const cat = Classify.classify(state.font);
+    $('cat-weight').textContent = cat.weight;
+    $('cat-width').textContent = cat.width;
+    $('cat-slant').textContent = cat.slant;
+    $('cat-spacing').textContent = cat.spacing;
+    if (cat.stats.count) {
+      note.textContent = 'From the style name and ' + cat.stats.count.toLocaleString('en-US') + ' outlined ' +
+        (cat.stats.count === 1 ? 'character' : 'characters') + '; mean advance ' + cat.stats.avgAdvance.toLocaleString('en-US') +
+        ' units (' + Math.round(cat.stats.ratio * 100) + '% of the em).';
+    } else {
+      note.textContent = 'Weight and Slant come from the style name. Add outlines to a character to estimate Width and Spacing.';
+    }
+  }
+
+  function propRows(host, rows) {
+    if (!host) return;
+    host.textContent = '';
+    rows.forEach(function (pair) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = pair[0];
+      const td = document.createElement('td');
+      td.textContent = pair[1];
+      tr.appendChild(th);
+      tr.appendChild(td);
+      host.appendChild(tr);
+    });
+  }
+
+  /* View › Font properties…: the metadata of this project and its source
+   * font, and the automatic categories. Facts only: the font is not changed. */
+  function openProperties() {
+    const font = state.font;
+    const glyphs = Object.keys(font.glyphs).map(function (name) { return font.glyphs[name]; });
+    const named = glyphs.filter(function (g) { return g && Number.isInteger(g.cp); });
+    const cps = fontCodepoints();
+    let outlined = 0;
+    let contours = 0;
+    let nodes = 0;
+    named.forEach(function (g) {
+      if (g.contours.length) outlined++;
+      contours += g.contours.length;
+      g.contours.forEach(function (c) { nodes += c.length; });
+    });
+    const cat = Classify.classify(font);
+    const nm = Classify.names(font);
+    const pairs = Array.isArray(font.kerning) ? font.kerning.length : 0;
+    let size = 0;
+    try { size = Model.serializeFont(font).length; } catch (err) { size = 0; }
+    propRows($('prop-project'), [
+      ['Family', font.family || 'Untitled font'],
+      ['Style', font.style || 'Regular'],
+      ['Full name', nm.fullName],
+      ['PostScript name', nm.postScriptName],
+      ['Designer', font.designer || '—'],
+      ['Licence', font.licence || '—'],
+      ['Units per em', String(font.unitsPerEm)],
+      ['Ascender / cap height', font.ascender + ' / ' + font.capHeight],
+      ['x-height / descender', font.xHeight + ' / ' + font.descender],
+      ['Glyphs', named.length.toLocaleString('en-US') + ' in the project, ' + cps.size.toLocaleString('en-US') + ' characters'],
+      ['Outlines', outlined.toLocaleString('en-US') + ' characters, ' + contours.toLocaleString('en-US') + ' outlines, ' + nodes.toLocaleString('en-US') + ' points'],
+      ['Kerning pairs', pairs.toLocaleString('en-US')],
+      ['Project size', size.toLocaleString('en-US') + ' characters of JSON']
+    ]);
+    propRows($('prop-categories'), [
+      ['Weight', cat.weight],
+      ['Width', cat.width],
+      ['Slant', cat.slant],
+      ['Spacing', cat.spacing],
+      ['Mean advance', cat.stats.count ? cat.stats.avgAdvance.toLocaleString('en-US') + ' units (' + Math.round(cat.stats.ratio * 100) + '% of the em)' : '—'],
+      ['Advance range', cat.stats.count ? cat.stats.minAdvance.toLocaleString('en-US') + '–' + cat.stats.maxAdvance.toLocaleString('en-US') + ' units' : '—'],
+      ['Outlined characters', cat.stats.count.toLocaleString('en-US')]
+    ]);
+    const src = state.source;
+    if (src) {
+      propRows($('prop-source'), [
+        ['Family', src.family || '—'],
+        ['Style', src.style || '—'],
+        ['Full name', src.fullName || '—'],
+        ['PostScript name', src.postScriptName || '—'],
+        ['Version', src.version || '—'],
+        ['Designer', src.designer || '—'],
+        ['Licence', src.licence || '—'],
+        ['Outlines', src.outline === 'cff' ? 'OpenType CFF (cubic curves)' : 'TrueType (quadratic curves)'],
+        ['Glyphs', src.glyphCount.toLocaleString('en-US') + ', ' + src.codepoints().length.toLocaleString('en-US') + ' characters'],
+        ['Units per em', String(src.unitsPerEm)],
+        ['File size', src.size.toLocaleString('en-US') + ' bytes'],
+        ['Tables', (src.tables || []).join(', ') || '—']
+      ]);
+    } else if (font.source) {
+      propRows($('prop-source'), [
+        ['Source', 'Not connected: ' + (font.source.file || 'source font') + ' (' + (font.source.glyphs || 0).toLocaleString('en-US') + ' glyphs)'],
+        ['Note', 'The font bytes are not in this browser. Import the file again to see its metadata here.']
+      ]);
+    } else {
+      propRows($('prop-source'), [['Source', 'None: drawn in FontCraft']]);
+    }
+    openDialog('properties-dialog');
   }
 
   // ---- build number ----
@@ -4996,6 +5124,20 @@
   $('cm-more').addEventListener('click', function () { charmap.shown += CM_STEP; renderCharmap(); });
   $('cm-close').addEventListener('click', function () { $('charmap-dialog').close(); });
   $('charmap-dialog').addEventListener('close', function () { releaseCharmapFace(); });
+  // Build 13: language filter of the character map (Font Manager Language Support).
+  Langs.LANGUAGES.forEach(function (lang) {
+    const opt = document.createElement('option');
+    opt.value = lang.code;
+    opt.textContent = lang.name;
+    $('cm-lang').appendChild(opt);
+  });
+  $('cm-lang').addEventListener('change', function () {
+    charmap.lang = $('cm-lang').value;
+    charmap.shown = CM_STEP;
+    renderCharmap();
+  });
+  // Build 13: font properties dialog.
+  $('properties-close').addEventListener('click', function () { $('properties-dialog').close(); });
   $('val-list').addEventListener('click', function (e) {
     const btn = e.target && e.target.closest ? e.target.closest('.val-fix') : null;
     if (!btn || btn.disabled) return;

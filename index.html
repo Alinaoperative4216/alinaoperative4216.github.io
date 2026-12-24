@@ -7,7 +7,7 @@
 <meta name="description" content="FontCraft is an offline font studio in the browser: import TTF and OTF fonts, edit vector outlines, and export real TrueType fonts.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c2185b'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23fff'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fontcraft.css?v=12">
+<link rel="stylesheet" href="css/fontcraft.css?v=13">
 </head>
 <body>
 <div class="app" id="app">
@@ -23,7 +23,7 @@
     <div class="top-actions">
       <button class="btn top-cmd" type="button" id="palette-btn" title="Command palette (Ctrl+K): type to find and run any command or theme">Commands <kbd>Ctrl K</kbd></button>
       <span class="pill" title="The project stays in this browser">Offline</span>
-      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 13</span></span>
+      <span class="build-badge" title="The build number from build.json">FontCraft <b id="build-name">v1</b><span id="build-rev"> · 14</span></span>
     </div>
   </header>
 
@@ -191,6 +191,14 @@
         <label class="field"><span>x-height</span><output id="insp-x">500</output></label>
         <label class="field"><span>Descender</span><output id="insp-desc">−200</output></label>
       </section>
+      <section class="insp-block" id="categories-block">
+        <h3>Categories</h3>
+        <label class="field"><span>Weight</span><output id="cat-weight">Regular</output></label>
+        <label class="field"><span>Width</span><output id="cat-width">Unknown</output></label>
+        <label class="field"><span>Slant</span><output id="cat-slant">Upright</output></label>
+        <label class="field"><span>Spacing</span><output id="cat-spacing">Unknown</output></label>
+        <p class="hint" id="cat-note">Add outlines to a character to estimate Width and Spacing.</p>
+      </section>
       <section class="insp-block">
         <h3>Source font</h3>
         <p class="source-line" id="insp-source">Drawn in FontCraft.</p>
@@ -209,7 +217,7 @@
       <button class="zbtn" type="button" id="zoom-in" title="Zoom in (Ctrl++)" aria-label="Zoom in">+</button>
       <button class="zbtn zfit" type="button" id="zoom-fit" title="Fit the glyph box on screen (F)" aria-label="Fit the glyph box on screen">Fit</button>
     </div>
-    <span id="status-build">Build 12</span>
+    <span id="status-build">Build 13</span>
   </footer>
 </div>
 
@@ -249,8 +257,8 @@
 <dialog class="dialog" id="about-dialog" aria-labelledby="about-title">
   <form method="dialog">
     <h2 id="about-title">FontCraft</h2>
-    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
-    <p class="about-build" id="about-build">Build 12</p>
+    <p class="hint">An offline font studio and creation tool. Import <code>.ttf</code>, <code>.otf</code>, <code>.woff</code> and <code>.woff2</code> fonts, draw outlines with the Pen, Curve and point tools, trace a picture into outlines, set spacing and kerning by eye (with auto-spacing help), preview the font in words and at sizes, export <code>.ttf</code>, <code>.woff</code> and <code>.woff2</code> fonts with OpenType <code>GPOS</code> kerning, and send it to the Craft Fonts store. Like ZFontManager, it has a command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), a specimen sheet PNG export, a character map, and an accent colour and interface font for the chosen theme. Like Font Manager, it sorts this font into <b>Categories</b> (Weight, Width, Slant, Spacing), lists its metadata in <b>Font properties</b>, and filters the character map by language. The <b>Library…</b> dialog lists the fonts and emoji packs of the FontLib library (used by the FontCraft app for Android) with previews and downloads; a font opens for editing. The project stays in this browser.</p>
+    <p class="about-build" id="about-build">Build 13</p>
     <p class="hint">Fonts for the Craft apps live in <code>xoxide101/craft-fonts</code>. The plan is in <code>docs/SPEC.md</code>.</p>
     <menu><button class="btn" value="close">Close</button></menu>
   </form>
@@ -498,9 +506,10 @@
 
 <dialog class="dialog dialog-wide" id="charmap-dialog" aria-labelledby="charmap-title">
   <h2 id="charmap-title">Character map</h2>
-  <p class="hint">Every character in this font (and its source font), drawn in the font itself. Click a character to copy it to the clipboard. Like the Character map of ZFontManager.</p>
+  <p class="hint">Every character in this font (and its source font), drawn in the font itself. Click a character to copy it to the clipboard. Pick a language to show only its characters, like the Language Support list of Font Manager. Like the Character map of ZFontManager.</p>
   <div class="cm-controls">
     <label class="cm-size-field"><span>Size</span><input id="cm-size" type="range" min="16" max="96" step="4" value="48"><output id="cm-size-out">48 px</output></label>
+    <label class="cm-lang-field"><span>Language</span><select id="cm-lang" class="field-select" aria-label="Show only the characters of a language"><option value="">All characters</option></select></label>
   </div>
   <p class="hint cm-count" id="cm-count" role="status"></p>
   <div class="cm-grid" id="cm-grid" role="group" aria-label="Characters in this font"></div>
@@ -509,6 +518,26 @@
     <button class="btn" type="button" id="cm-more" hidden>Show more</button>
     <button class="btn" type="button" id="cm-close">Close</button>
   </menu>
+</dialog>
+
+<dialog class="dialog dialog-wide" id="properties-dialog" aria-labelledby="properties-title">
+  <h2 id="properties-title">Font properties</h2>
+  <p class="hint">The metadata in this project and its source font, and the automatic categories. Like the Properties tab of Font Manager: facts only, nothing here changes the font.</p>
+  <div class="prop-grid">
+    <section class="prop-sec">
+      <h3>This project</h3>
+      <table class="prop-table" id="prop-project"><tbody></tbody></table>
+    </section>
+    <section class="prop-sec">
+      <h3>Categories</h3>
+      <table class="prop-table" id="prop-categories"><tbody></tbody></table>
+    </section>
+    <section class="prop-sec">
+      <h3>Source font</h3>
+      <table class="prop-table" id="prop-source"><tbody></tbody></table>
+    </section>
+  </div>
+  <menu><button class="btn" type="button" id="properties-close">Close</button></menu>
 </dialog>
 
 <input type="file" id="open-file" accept=".json,.fontcraft.json,.ttf,.otf,.woff,.woff2,application/json,font/ttf,font/otf,font/woff,font/woff2" hidden>
@@ -536,6 +565,7 @@
 <script src="js/palette.js?v=12"></script>
 <script src="js/specimen.js?v=12"></script>
 <script src="js/style.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/classify.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>
