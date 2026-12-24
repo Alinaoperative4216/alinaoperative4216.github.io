@@ -1058,7 +1058,7 @@ root git is a different repo: never stage or commit FontCraft there.
 | docs | `e6b0f34` | Build 11 row and the Build 11 checks added to the build history |
 | 12 | `70feede` | Font manager studio tools from ZFontManager (github.com/TheHolyOneZ/ZFontManager): command palette (`js/palette.js`), specimen sheet PNG export (`js/specimen.js`), character map, accent colour and interface font (`js/style.js`, `fontcraft.appearance.v1`); `build.json` revision 13, build 12. Tests 184 |
 | docs | `29ebde0` | Build 12 row and the Build 12 checks added to the build history |
-| 13 | `PENDING` | Font manager utility tools from Font Manager (github.com/FontManager/font-manager): font categories (`js/classify.js`), Font properties dialog, character map language filter; `build.json` revision 14, build 13. Tests 192 |
+| 13 | `1038aa3` | Font manager utility tools from Font Manager (github.com/FontManager/font-manager): font categories (`js/classify.js`), Font properties dialog, character map language filter; `build.json` revision 14, build 13. Tests 192 |
 | docs | `PENDING` | Build 13 row and the Build 13 checks added to the build history |
 
 ## Docs index
